@@ -437,10 +437,19 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     assert!(head_lc.contains("cache-control: no-store"));
 
     // 10b. Two account adjustments with empty ref_key must both succeed (no UNIQUE crash on "")
+    // plus mode=target syncs exact balance without manual delta math
     let (st, _, _) = http_call(port, "POST", "/akun/1/adjust", Some(&cookie), Some("jumlah_cents=10000&ref_key=")).await;
     assert_eq!(st, 303);
     let (st, _, _) = http_call(port, "POST", "/akun/1/adjust", Some(&cookie), Some("jumlah_cents=20000&ref_key=")).await;
     assert_eq!(st, 303);
+    let (s1_cur,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(
+        port, "POST", "/akun/1/adjust", Some(&cookie),
+        Some(&format!("mode=target&target_cents={}&ref_key=sync-1", s1_cur + 50_000)),
+    ).await;
+    assert_eq!(st, 303);
+    let (s1_synced,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_synced, s1_cur + 50_000);
 
     // 10c. Deleting account referenced only by recurring returns clean 400 (not 500)
     let (st, _, _) = http_call(port, "POST", "/akun", Some(&cookie), Some("nama=DompetRec&saldo_cents=0")).await;

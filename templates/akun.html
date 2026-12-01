@@ -23,13 +23,15 @@
       <p class="account-saldo">{{ a.saldo_cents|rupiah }}</p>
       <div class="account-actions">
         <details class="disclose">
-          <summary>{{ ico('plus') }} Sesuaikan saldo</summary>
+          <summary>{{ ico('edit') }} Samakan saldo asli</summary>
           <form method="post" action="/akun/{{ a.id }}/adjust" class="form form-inline">
             {{ ref_field('akun_adjust_' ~ a.id) }}
+            <input type="hidden" name="mode" value="target">
             <div class="field">
-              <label for="adj-{{ a.id }}">Selisih (rupiah, boleh negatif)</label>
-              <div class="input-prefix"><span>Rp</span><input id="adj-{{ a.id }}" type="text" inputmode="text" data-money="adj-cents-{{ a.id }}" placeholder="0" autocomplete="off" required>
-              <input type="hidden" id="adj-cents-{{ a.id }}" name="jumlah_cents"></div>
+              <label for="adj-{{ a.id }}">Saldo asli di rekening/dompet sekarang</label>
+              <div class="input-prefix"><span>Rp</span><input id="adj-{{ a.id }}" type="text" inputmode="numeric" data-money="adj-cents-{{ a.id }}" value="{{ a.saldo_cents|rupiah_int }}" autocomplete="off" required>
+              <input type="hidden" id="adj-cents-{{ a.id }}" name="target_cents" value="{{ a.saldo_cents }}"></div>
+              <p class="hint">Ketik angka saldo akhir saat ini. Selisihnya dihitung otomatis.</p>
             </div>
             <div class="field">
               <label for="adj-tgl-{{ a.id }}">Tanggal <span class="opt">opsional</span></label>
@@ -37,9 +39,9 @@
             </div>
             <div class="field">
               <label for="adj-note-{{ a.id }}">Catatan <span class="opt">opsional</span></label>
-              <input id="adj-note-{{ a.id }}" name="catatan" type="text" maxlength="160" placeholder="Misal: bunga bank">
+              <input id="adj-note-{{ a.id }}" name="catatan" type="text" maxlength="160" placeholder="Misal: sinkron m-Banking">
             </div>
-            <button class="btn btn-sm btn-accent" type="submit">Simpan penyesuaian</button>
+            <button class="btn btn-sm btn-accent" type="submit">Simpan saldo</button>
           </form>
         </details>
         <form method="post" action="/akun/{{ a.id }}/delete" class="form">

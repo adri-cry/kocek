@@ -204,12 +204,29 @@ pub async fn compute_user_insights(db: &SqlitePool, uid: i64) -> AppResult<Value
 
     let (cycle_start, cycle_end, days_total, days_left) = payday_window(&today, payday_day);
 
-    // Total masuk & keluar sepanjang siklus gajian aktif
-    let (masuk_siklus, keluar_sebelum_hari_ini, keluar_hari_ini): (i64, i64, i64) = sqlx::query_as(
+    // Total masuk & keluar sepanjang siklus gajian aktif.
+    // Untuk Safe-to-Spend harian, pisahkan belanja variabel harian dari bayar cicilan / pos tabungan
+    // supaya bayar angsuran bulanan di awal bulan tidak membuat jatah makan harian langsung minus.
+    let (masuk_siklus, keluar_total_siklus): (i64, i64) = sqlx::query_as(
         "SELECT COALESCE(SUM(CASE WHEN kind = 'pemasukan' THEN jumlah_cents ELSE 0 END), 0), \
-                COALESCE(SUM(CASE WHEN kind = 'pengeluaran' AND tanggal < ? THEN jumlah_cents ELSE 0 END), 0), \
-                COALESCE(SUM(CASE WHEN kind = 'pengeluaran' AND tanggal = ? THEN jumlah_cents ELSE 0 END), 0) \
+                COALESCE(SUM(CASE WHEN kind = 'pengeluaran' THEN jumlah_cents ELSE 0 END), 0) \
          FROM transactions WHERE user_id = ? AND tanggal >= ? AND tanggal <= ?",
+    )
+    .bind(uid)
+    .bind(&cycle_start)
+    .bind(&cycle_end)
+    .fetch_one(db)
+    .await?;
+
+    let (keluar_sebelum_hari_ini, keluar_hari_ini): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(CASE WHEN t.tanggal < ? THEN t.jumlah_cents ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN t.tanggal = ? THEN t.jumlah_cents ELSE 0 END), 0) \
+         FROM transactions t \
+         LEFT JOIN categories c ON c.id = t.kategori_id AND c.user_id = t.user_id \
+         WHERE t.user_id = ? AND t.kind = 'pengeluaran' \
+           AND t.tanggal >= ? AND t.tanggal <= ? \
+           AND t.catatan NOT LIKE 'Bayar cicilan %' \
+           AND COALESCE(c.bucket, 'kebutuhan') != 'tabungan'",
     )
     .bind(&today)
     .bind(&today)
@@ -218,7 +235,8 @@ pub async fn compute_user_insights(db: &SqlitePool, uid: i64) -> AppResult<Value
     .bind(&cycle_end)
     .fetch_one(db)
     .await?;
-    let keluar_siklus = keluar_sebelum_hari_ini + keluar_hari_ini;
+    let keluar_harian_siklus = keluar_sebelum_hari_ini + keluar_hari_ini;
+    let keluar_siklus = keluar_total_siklus;
 
     // Batas belanja siklus: pakai total limit budget bulan berjalan (atau bulan awal siklus), fallback 80% gaji
     let ym_today = &today[..7];
@@ -251,15 +269,17 @@ pub async fn compute_user_insights(db: &SqlitePool, uid: i64) -> AppResult<Value
         0
     };
     let sisa_hari_ini_cents = jatah_harian_cents - keluar_hari_ini;
-    let sisa_siklus_cents = batas_siklus_cents - keluar_siklus;
+    let sisa_siklus_cents = batas_siklus_cents - keluar_harian_siklus;
 
-    // Rincian 50/30/20 dalam siklus aktif
+    // Rincian 50/30/20 dalam siklus aktif (pembayaran cicilan masuk pilar 20% kewajiban/tabungan)
     let bucket_rows: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT COALESCE(c.bucket, 'kebutuhan'), COALESCE(SUM(t.jumlah_cents), 0) \
+        "SELECT CASE WHEN t.catatan LIKE 'Bayar cicilan %' THEN 'tabungan' \
+                     ELSE COALESCE(c.bucket, 'kebutuhan') END AS bkt, \
+                COALESCE(SUM(t.jumlah_cents), 0) \
          FROM transactions t \
          LEFT JOIN categories c ON c.id = t.kategori_id AND c.user_id = t.user_id \
          WHERE t.user_id = ? AND t.kind = 'pengeluaran' AND t.tanggal >= ? AND t.tanggal <= ? \
-         GROUP BY COALESCE(c.bucket, 'kebutuhan')",
+         GROUP BY bkt",
     )
     .bind(uid)
     .bind(&cycle_start)

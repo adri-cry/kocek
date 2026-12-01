@@ -200,9 +200,14 @@ pub async fn delete(
 
 #[derive(Debug, Deserialize)]
 pub struct AdjustForm {
-    /// Delta bertanda (boleh negatif) — disimpan sebagai `jumlah_cents` transaksi penyesuaian.
+    /// Delta bertanda (boleh negatif) — dipakai bila `mode != "target"`.
     #[serde(default, alias = "delta_cents", deserialize_with = "ledger::de_cents")]
     pub jumlah_cents: i64,
+    /// Saldo akhir nyata di rekening/dompet — selisih dihitung otomatis bila `mode == "target"`.
+    #[serde(default, deserialize_with = "ledger::de_opt_i64")]
+    pub target_cents: Option<i64>,
+    #[serde(default)]
+    pub mode: Option<String>,
     #[serde(default)]
     pub tanggal: String,
     #[serde(default)]
@@ -216,7 +221,8 @@ pub async fn adjust(
     Path(id): Path<i64>,
     Form(form): Form<AdjustForm>,
 ) -> AppResult<Response> {
-    if form.jumlah_cents == 0 {
+    let is_target_mode = form.mode.as_deref() == Some("target") || form.target_cents.is_some();
+    if !is_target_mode && form.jumlah_cents == 0 {
         return Err(AppError::bad("Jumlah penyesuaian tidak boleh nol."));
     }
     let tanggal = if form.tanggal.trim().is_empty() {
@@ -230,8 +236,37 @@ pub async fn adjust(
     if !ledger::claim_key(&mut tx, uid, form.ref_key.as_deref()).await? {
         return Ok(Redirect::to(&format!("/akun/{id}")).into_response());
     }
-    ledger::ensure_account(&mut tx, uid, id).await?;
-    ledger::apply_balance(&mut tx, uid, id, form.jumlah_cents).await?;
+    let row: Option<(i64,)> =
+        sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id = ? AND user_id = ?")
+            .bind(id)
+            .bind(uid)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let (saldo_sekarang,) = row.ok_or(AppError::bad("Akun tidak ditemukan."))?;
+
+    let delta_cents = if is_target_mode {
+        let target = form
+            .target_cents
+            .ok_or_else(|| AppError::bad("Masukkan saldo asli saat ini."))?;
+        if target < 0 {
+            return Err(AppError::bad("Saldo asli tidak boleh negatif."));
+        }
+        target - saldo_sekarang
+    } else {
+        form.jumlah_cents
+    };
+
+    if delta_cents == 0 {
+        tx.commit().await?;
+        return Ok(Redirect::to(&format!("/akun/{id}")).into_response());
+    }
+
+    ledger::apply_balance(&mut tx, uid, id, delta_cents).await?;
+    let note = if form.catatan.trim().is_empty() && is_target_mode {
+        "Sinkron saldo asli"
+    } else {
+        form.catatan.trim()
+    };
 
     sqlx::query(
         "INSERT INTO transactions \
@@ -240,9 +275,9 @@ pub async fn adjust(
     )
     .bind(uid)
     .bind(&tanggal)
-    .bind(form.jumlah_cents)
+    .bind(delta_cents)
     .bind(id)
-    .bind(form.catatan.trim())
+    .bind(note)
     .bind(form.ref_key.as_deref().map(str::trim).filter(|s| !s.is_empty()))
     .bind(crate::time::now_utc_iso())
     .execute(&mut *tx)
