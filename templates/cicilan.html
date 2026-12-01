@@ -97,7 +97,14 @@
           <input id="tanggal_mulai" name="tanggal_mulai" type="date" value="{{ today }}" required>
         </div>
       </div>
-      {{ akun_field('akun-pinjaman', akun|default([])) }}
+      <div class="field">
+        <label for="akun-pinjaman">Cairkan ke akun <span class="opt">opsional</span></label>
+        <select id="akun-pinjaman" name="akun_id">
+          <option value="">Hanya catat cicilan (tidak ubah saldo akun)</option>
+          {% for a in akun|default([]) %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+        </select>
+        <p class="hint">Biarkan kosong untuk PayLater atau tagihan yang tidak menambah saldo rekening.</p>
+      </div>
       <div class="field">
         <label for="catatan-pinjaman">Catatan <span class="opt">opsional</span></label>
         <input id="catatan-pinjaman" name="catatan" type="text" maxlength="200" placeholder="Misal: tenor 12 bulan">

@@ -231,7 +231,16 @@ pub async fn create_loan(
         return Err(AppError::bad("Kode pinjaman sudah digunakan"));
     }
 
-    let akun = d::resolve_akun(&mut tx, uid, form.akun_id).await?;
+    // Hanya cairkan ke saldo akun jika user eksplisit memilih akun pencairan.
+    // Jika kosong (PayLater / tagihan berjalan), pokok_cents disimpan 0 agar tidak menyentuh saldo.
+    let akun = match form.akun_id {
+        Some(acc) => {
+            ledger::ensure_account(&mut tx, uid, acc).await?;
+            Some(acc)
+        }
+        None => None,
+    };
+    let pokok_disimpan = if akun.is_some() { pokok } else { 0 };
     let created_at = time::now_utc_iso();
     let insert_res = sqlx::query(
         "INSERT INTO loans (user_id, kode, nama, pokok_cents, tenor, tanggal_mulai, catatan, created_at) \
@@ -240,7 +249,7 @@ pub async fn create_loan(
     .bind(uid)
     .bind(&kode)
     .bind(&nama)
-    .bind(pokok)
+    .bind(pokok_disimpan)
     .bind(tenor)
     .bind(&tanggal_mulai)
     .bind(form.catatan)

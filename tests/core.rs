@@ -414,6 +414,23 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     assert_eq!(saldo1_after, saldo1_before);
     assert_eq!(saldo2_after, saldo2_before);
 
+    // 10g2. Membuat & menghapus cicilan tanpa akun pencairan tidak boleh mengubah saldo akun mana pun.
+    let (st, _, _) = http_call(
+        port, "POST", "/cicilan/loan", Some(&cookie),
+        Some("nama=TagihanPaylater&kode=PL-1&pokok_cents=31200000&tenor=1&tanggal_mulai=2026-12-01&akun_id="),
+    ).await;
+    assert_eq!(st, 303);
+    let (s1_pl,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_pl, saldo1_before, "cicilan tanpa akun tidak boleh menambah saldo");
+    let (pl_id,): (i64,) = sqlx::query_as("SELECT id FROM loans WHERE kode='PL-1'")
+        .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(port, "POST", &format!("/cicilan/{pl_id}/delete"), Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+    let (s1_pl_del,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_pl_del, saldo1_before, "hapus cicilan tanpa pencairan tidak boleh memotong saldo");
+
     // 10h. Logout requires POST (GET rejected with 405), and POST invalidates session
     let (code, _, _) = http_call(port, "GET", "/auth/logout", Some(&cookie), None).await;
     assert_eq!(code, 405);
