@@ -1,4 +1,4 @@
-{% from "_ui.html" import ico %}
+{% from "_ui.html" import ico, ref_field %}
 {% macro navitem(path, label, name, key) -%}
 <a href="{{ path }}" class="nav-link{% if active|default('') == key %} is-active{% endif %}"{% if active|default('') == key %} aria-current="page"{% endif %}>
   {{ ico(name) }}<span>{{ label }}</span>
@@ -10,7 +10,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d100f">
-  <meta name="description" content="Kocek, catatan keuangan pribadi untuk transaksi, akun, anggaran, cicilan, dan tujuan.">
+  <meta name="description" content="Kocek, catatan keuangan pribadi untuk transaksi kilat, akun, anggaran, kalender, cicilan, dan tujuan.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Kocek">
@@ -49,8 +49,10 @@
         <p class="nav-group">Ikhtisar</p>
         {{ navitem('/', 'Beranda', 'home', 'dashboard') }}
         {{ navitem('/transaksi', 'Transaksi', 'receipt', 'transaksi') }}
+        {{ navitem('/kalender', 'Kalender', 'calendar', 'kalender') }}
         {{ navitem('/akun', 'Akun & Saldo', 'wallet', 'akun') }}
         {{ navitem('/laporan', 'Laporan', 'chart', 'laporan') }}
+        {{ navitem('/ai', 'Kocek AI', 'cpu', 'ai') }}
 
         <p class="nav-group">Rencana</p>
         {{ navitem('/budget', 'Anggaran', 'pie', 'budget') }}
@@ -60,6 +62,7 @@
         {{ navitem('/recurring', 'Berulang', 'repeat', 'recurring') }}
 
         <p class="nav-group">Preferensi</p>
+        {{ navitem('/kategori', 'Kategori', 'tag', 'kategori') }}
         {{ navitem('/settings', 'Pengaturan', 'gear', 'settings') }}
       </nav>
 
@@ -80,10 +83,8 @@
           <span class="topbar-title">{% block title_top %}Kocek{% endblock %}</span>
         </div>
         <div class="topbar-right">
-          <span class="month-chip">{{ ico('calendar') }} <span>{{ bulan|bulan_label }} {{ tahun }}</span></span>
-          {% if active|default('') != 'transaksi' %}
-            <a class="btn btn-sm btn-accent top-add" href="/transaksi" aria-label="Catat transaksi">{{ ico('plus') }} <span>Catat</span></a>
-          {% endif %}
+          <a href="/kalender?bulan={{ bulan }}" class="month-chip" title="Buka kalender keuangan">{{ ico('calendar') }} <span>{{ bulan|bulan_label }} {{ tahun }}</span></a>
+          <button type="button" class="btn btn-sm btn-accent top-add" data-quick-open aria-label="Catat transaksi kilat">{{ ico('bolt') }} <span>Catat kilat</span> <kbd class="kbd-hint">N</kbd></button>
           <span class="avatar avatar-top" aria-hidden="true">{{ (user.nama|default('?'))|first|upper }}</span>
         </div>
       </header>
@@ -94,17 +95,243 @@
 
       <footer class="foot">
         <span>Kocek · Catatan keuangan pribadi</span>
-        <span>Seluruh tanggal menggunakan zona waktu WIB (Asia/Jakarta).</span>
+        <span>Tekan <kbd class="kbd-inline">N</kbd> kapan saja untuk mencatat cepat · Zona waktu WIB.</span>
       </footer>
     </div>
   </div>
 
   <nav class="bottom-nav" aria-label="Navigasi cepat">
     <a href="/" class="bottom-link{% if active|default('') == 'dashboard' %} is-active{% endif %}">{{ ico('home') }}<span>Beranda</span></a>
-    <a href="/transaksi" class="bottom-link{% if active|default('') == 'transaksi' %} is-active{% endif %}">{{ ico('receipt') }}<span>Catat</span></a>
-    <a href="/akun" class="bottom-link{% if active|default('') == 'akun' %} is-active{% endif %}">{{ ico('wallet') }}<span>Akun</span></a>
+    <a href="/transaksi" class="bottom-link{% if active|default('') == 'transaksi' %} is-active{% endif %}">{{ ico('receipt') }}<span>Transaksi</span></a>
+    <button type="button" class="bottom-fab" data-quick-open aria-label="Catat kilat">{{ ico('plus') }}<span>Catat</span></button>
+    <a href="/kalender" class="bottom-link{% if active|default('') == 'kalender' %} is-active{% endif %}">{{ ico('calendar') }}<span>Kalender</span></a>
     <a href="/budget" class="bottom-link{% if active|default('') == 'budget' %} is-active{% endif %}">{{ ico('pie') }}<span>Anggaran</span></a>
-    <a href="/laporan" class="bottom-link{% if active|default('') == 'laporan' %} is-active{% endif %}">{{ ico('chart') }}<span>Laporan</span></a>
   </nav>
+
+  {# ---------- Modal Catat Kilat + Kalkulator Numpad 3 Detik ---------- #}
+  <div class="modal-backdrop" id="quick-modal" hidden aria-hidden="true">
+    <div class="modal-sheet quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-modal-title">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <span class="modal-badge">{{ ico('bolt') }}</span>
+          <div>
+            <h2 id="quick-modal-title">Catat kilat</h2>
+            <p class="modal-sub">Ketuk angka atau hitung langsung di kalkulator.</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" data-quick-close aria-label="Tutup modal">{{ ico('x') }}</button>
+      </div>
+
+      <form id="quick-form" method="post" action="/transaksi" data-quick-endpoint="/transaksi/quick" class="quick-form">
+        {{ ref_field('quick_tx') }}
+        <input type="hidden" name="kind" id="q-kind" value="pengeluaran">
+        <input type="hidden" name="jumlah_cents" id="q-cents" value="">
+
+        <div class="smart-bar" aria-label="Input pintar teks, suara, dan struk">
+          <input type="text" id="q-smart-text" class="smart-input" maxlength="160" placeholder="Ketik/ucap: makan siang 35rb bca">
+          <button type="button" class="icon-btn smart-icon-btn" id="q-voice-btn" title="Dikte suara (Indonesia)" aria-label="Dikte suara">{{ ico('mic') }}</button>
+          <label class="icon-btn smart-icon-btn" title="Scan foto struk belanja" aria-label="Scan foto struk">
+            {{ ico('camera') }}
+            <input type="file" id="q-receipt-input" accept="image/*" capture="environment" hidden>
+          </label>
+          <button type="button" class="btn btn-sm btn-ghost smart-go" id="q-smart-btn">Isi</button>
+        </div>
+
+        <div class="seg-tabs" role="tablist" aria-label="Jenis transaksi">
+          <button type="button" class="seg-tab is-active" data-q-kind="pengeluaran">Pengeluaran</button>
+          <button type="button" class="seg-tab" data-q-kind="pemasukan">Pemasukan</button>
+          <button type="button" class="seg-tab" data-q-kind="transfer">Transfer</button>
+        </div>
+
+        <div class="calc-screen">
+          <div class="calc-expr" id="q-expr-preview" aria-live="polite"></div>
+          <div class="calc-main">
+            <span class="calc-rp">Rp</span>
+            <input type="text" id="q-expr-input" class="calc-input" inputmode="none" autocomplete="off" placeholder="0" aria-label="Nominal atau hitungan rupiah">
+          </div>
+        </div>
+
+        <div class="numpad" aria-label="Kalkulator nominal">
+          <button type="button" class="np-key" data-np="7">7</button>
+          <button type="button" class="np-key" data-np="8">8</button>
+          <button type="button" class="np-key" data-np="9">9</button>
+          <button type="button" class="np-key np-op" data-np="/">÷</button>
+
+          <button type="button" class="np-key" data-np="4">4</button>
+          <button type="button" class="np-key" data-np="5">5</button>
+          <button type="button" class="np-key" data-np="6">6</button>
+          <button type="button" class="np-key np-op" data-np="*">×</button>
+
+          <button type="button" class="np-key" data-np="1">1</button>
+          <button type="button" class="np-key" data-np="2">2</button>
+          <button type="button" class="np-key" data-np="3">3</button>
+          <button type="button" class="np-key np-op" data-np="-">−</button>
+
+          <button type="button" class="np-key np-sub" data-np="000">000</button>
+          <button type="button" class="np-key" data-np="0">0</button>
+          <button type="button" class="np-key np-sub" data-np="BACK" aria-label="Hapus satu digit">{{ ico('backspace') }}</button>
+          <button type="button" class="np-key np-op" data-np="+">+</button>
+
+          <button type="button" class="np-key np-clear" data-np="C">C</button>
+          <button type="button" class="np-key np-sub" data-np="00">00</button>
+          <button type="button" class="np-key np-eq" data-np="=">=</button>
+        </div>
+
+        {% if quick_recent_kat is defined and quick_recent_kat|length > 0 %}
+        <div class="quick-chips-block" id="q-recent-wrap">
+          <span class="quick-label"> Terakhir dipakai</span>
+          <div class="chip-row">
+            {% for rk in quick_recent_kat %}
+              <button type="button" class="cat-chip" data-q-cat-chip="{{ rk.id }}" data-q-cat-kind="{{ rk.kind }}">
+                <span class="dot" style="background:{{ rk.warna }}"></span>{{ rk.nama }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="field-row">
+          <div class="field">
+            <label for="q-akun">Akun</label>
+            <select id="q-akun" name="akun_id" required>
+              {% if quick_akun is defined and quick_akun|length > 0 %}
+                {% for a in quick_akun %}
+                  <option value="{{ a.id }}"{% if quick_default_akun_id and quick_default_akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
+                {% endfor %}
+              {% else %}
+                <option value="">Belum ada akun</option>
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="field" id="q-kat-field">
+            <label for="q-kategori">Kategori <a href="/kategori" class="text-link-inline">atur</a></label>
+            <select id="q-kategori" name="kategori_id">
+              <option value="">Tanpa kategori</option>
+              {% for k in quick_kategori|default([]) %}
+                <option value="{{ k.id }}" data-kind="{{ k.kind }}">{{ k.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field" id="q-tujuan-field" hidden>
+            <label for="q-tujuan">Ke akun tujuan</label>
+            <select id="q-tujuan" name="akun_tujuan_id">
+              <option value="">Pilih tujuan</option>
+              {% for a in quick_akun|default([]) %}
+                <option value="{{ a.id }}">{{ a.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="q-catatan">Catatan</label>
+            <input id="q-catatan" name="catatan" type="text" maxlength="200" placeholder="Misal: makan siang">
+          </div>
+          <div class="field">
+            <label for="q-tanggal">Tanggal</label>
+            <input id="q-tanggal" name="tanggal" type="date" value="{{ today }}" data-default-today="{{ today }}" required>
+          </div>
+        </div>
+
+        <p class="quick-error" id="q-error" role="alert" hidden></p>
+
+        <div class="quick-actions">
+          <button type="submit" class="btn btn-accent btn-block" id="q-submit">{{ ico('check') }} <span>Simpan transaksi</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# ---------- Modal Edit Transaksi Global ---------- #}
+  <div class="modal-backdrop" id="edit-tx-modal" hidden aria-hidden="true">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-tx-title">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <span class="modal-badge">{{ ico('edit') }}</span>
+          <div>
+            <h2 id="edit-tx-title">Ubah transaksi</h2>
+            <p class="modal-sub">Saldo akun lama dan baru disesuaikan otomatis.</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" data-edit-tx-close aria-label="Tutup modal ubah">{{ ico('x') }}</button>
+      </div>
+
+      <form id="edit-tx-form" method="post" action="/transaksi/0/edit" class="form">
+        {{ ref_field('tx_edit') }}
+        <input type="hidden" name="return_to" id="e-return-to" value="">
+
+        <div class="field-row">
+          <div class="field">
+            <label for="e-kind">Jenis</label>
+            <select id="e-kind" name="kind" required>
+              <option value="pengeluaran">Pengeluaran</option>
+              <option value="pemasukan">Pemasukan</option>
+              <option value="transfer">Transfer antar akun</option>
+              <option value="penyesuaian">Penyesuaian saldo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="e-tanggal">Tanggal</label>
+            <input id="e-tanggal" name="tanggal" type="date" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="e-jumlah">Jumlah (rupiah)</label>
+          <div class="input-prefix">
+            <span>Rp</span>
+            <input id="e-jumlah" type="text" inputmode="numeric" data-money="e-jumlah-cents" autocomplete="off" required>
+            <input type="hidden" id="e-jumlah-cents" name="jumlah_cents">
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="e-akun">Akun</label>
+            <select id="e-akun" name="akun_id" required>
+              {% for a in quick_akun|default([]) %}
+                <option value="{{ a.id }}">{{ a.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field" id="e-kat-wrap">
+            <label for="e-kategori">Kategori</label>
+            <select id="e-kategori" name="kategori_id">
+              <option value="">Tanpa kategori</option>
+              {% for k in quick_kategori|default([]) %}
+                <option value="{{ k.id }}">{{ k.nama }} ({{ k.kind }})</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field" id="e-tujuan-wrap" hidden>
+            <label for="e-tujuan">Akun tujuan</label>
+            <select id="e-tujuan" name="akun_tujuan_id">
+              <option value="">Pilih akun tujuan</option>
+              {% for a in quick_akun|default([]) %}
+                <option value="{{ a.id }}">{{ a.nama }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="e-catatan">Catatan</label>
+          <input id="e-catatan" name="catatan" type="text" maxlength="200" placeholder="Catatan transaksi">
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-edit-tx-close>Batal</button>
+          <button type="submit" class="btn btn-accent">{{ ico('check') }} Simpan perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-root" aria-live="polite"></div>
 </body>
 </html>

@@ -17,6 +17,7 @@ pub async fn init_pool(path: &str) -> AppResult<SqlitePool> {
         .await?;
 
     sqlx::raw_sql(include_str!("../schema.sql")).execute(&pool).await?;
+    run_migrations(&pool).await?;
 
     // Bersihkan sesi kedaluwarsa dan request_keys > 30 hari agar tabel tidak tumbuh terus.
     let now = crate::time::now_utc_iso();
@@ -34,16 +35,74 @@ pub async fn init_pool(path: &str) -> AppResult<SqlitePool> {
     Ok(pool)
 }
 
+/// Migrasi aditif non-destruktif untuk basis data `kocek.db` yang sudah ada.
+pub async fn run_migrations(pool: &SqlitePool) -> AppResult<()> {
+    let cols: Vec<(i64, String, String, i64, Option<String>, i64)> =
+        sqlx::query_as("PRAGMA table_info(categories)")
+            .fetch_all(pool)
+            .await?;
+    let has_bucket = cols.iter().any(|(_, name, ..)| name == "bucket");
+    if !has_bucket {
+        sqlx::query(
+            "ALTER TABLE categories ADD COLUMN bucket TEXT NOT NULL DEFAULT 'kebutuhan' \
+             CHECK (bucket IN ('kebutuhan','keinginan','tabungan'))",
+        )
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "UPDATE categories SET bucket = 'keinginan' \
+             WHERE kind = 'pengeluaran' AND LOWER(nama) IN ('hiburan','lainnya','jajan','kopi','liburan','hobi','belanja')",
+        )
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "UPDATE categories SET bucket = 'tabungan' \
+             WHERE LOWER(nama) IN ('tabungan','investasi','dana darurat')",
+        )
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
+}
+
 /// Ambil setting sebagai i64 cents; default jika belum ada.
 pub async fn get_setting_cents(db: &SqlitePool, user_id: i64, key: &str, default: i64) -> i64 {
+    get_setting_str(db, user_id, key)
+        .await
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// Ambil setting string milik user; `None` jika belum diatur.
+pub async fn get_setting_str(db: &SqlitePool, user_id: i64, key: &str) -> Option<String> {
     let row: Option<(String,)> = match sqlx::query_as("SELECT nilai FROM settings WHERE user_id = ? AND kunci = ?")
-        .bind(user_id).bind(key).fetch_optional(db).await
+        .bind(user_id)
+        .bind(key)
+        .fetch_optional(db)
+        .await
     {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!(error = %e, key, "gagal membaca setting, pakai nilai default");
+            tracing::warn!(error = %e, key, "gagal membaca setting");
             None
         }
     };
-    row.and_then(|(v,)| v.parse().ok()).unwrap_or(default)
+    row.map(|(v,)| v)
+}
+
+/// Simpan satu pasangan kunci-nilai ke tabel `settings` dalam executor/transaksi.
+pub async fn upsert_setting<'e, E>(executor: E, user_id: i64, key: &str, value: &str) -> AppResult<()>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+{
+    sqlx::query(
+        "INSERT INTO settings (user_id, kunci, nilai) VALUES (?, ?, ?) \
+         ON CONFLICT(user_id, kunci) DO UPDATE SET nilai = excluded.nilai",
+    )
+    .bind(user_id)
+    .bind(key)
+    .bind(value)
+    .execute(executor)
+    .await?;
+    Ok(())
 }

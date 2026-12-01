@@ -284,9 +284,79 @@ pub fn routes() -> Router<AppState> {
         .route("/{id}/delete", post(hapus))
 }
 
+type AutoDueRow = (i64, i64, String, String, i64, i64, Option<i64>, String, String);
+
+/// Eksekusi otomatis semua jadwal berulang aktif yang sudah jatuh tempo (`next_due_date <= today`).
+/// Aman dipanggil berulang kali: dijamin idempoten lewat `request_keys` dan hanya maju 1 siklus per eksekusi.
+pub async fn run_due_all(db: &sqlx::SqlitePool) -> AppResult<usize> {
+    let today = today_wib();
+    let due_rows: Vec<AutoDueRow> =
+        sqlx::query_as(
+            "SELECT id, user_id, nama, kind, jumlah_cents, akun_id, kategori_id, frekuensi, next_due_date \
+             FROM recurring WHERE aktif = 1 AND next_due_date <= ?",
+        )
+        .bind(&today)
+        .fetch_all(db)
+        .await?;
+
+    let mut executed = 0usize;
+    for (id, uid, nama, kind, jumlah_cents, akun_id, kategori_id, frekuensi, due_date) in due_rows {
+        let idem_key = format!("auto_rec_{}_{}", id, due_date);
+        let Some(mut tx) = ledger::begin_idempotent(db, uid, Some(&idem_key)).await? else {
+            continue;
+        };
+        if !ledger::account_owned_by(&mut *tx, uid, akun_id).await? {
+            tx.rollback().await?;
+            continue;
+        }
+        let delta = if kind == "pemasukan" {
+            jumlah_cents
+        } else {
+            -jumlah_cents
+        };
+        ledger::apply_balance(&mut tx, uid, akun_id, delta).await?;
+        sqlx::query(
+            "INSERT INTO transactions (user_id, kind, tanggal, jumlah_cents, akun_id, kategori_id, catatan, ref_key, created_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(uid)
+        .bind(&kind)
+        .bind(&today)
+        .bind(jumlah_cents)
+        .bind(akun_id)
+        .bind(kategori_id)
+        .bind(format!("Berulang: {}", nama))
+        .bind(&idem_key)
+        .bind(now_utc_iso())
+        .execute(&mut *tx)
+        .await?;
+
+        let mut berikutnya = next_due_after(&due_date, &frekuensi);
+        let mut steps = 0;
+        while berikutnya.as_str() <= today.as_str() && steps < 10_000 {
+            let adv = next_due_after(&berikutnya, &frekuensi);
+            if adv == berikutnya {
+                break;
+            }
+            berikutnya = adv;
+            steps += 1;
+        }
+        sqlx::query("UPDATE recurring SET next_due_date = ? WHERE id = ? AND user_id = ?")
+            .bind(&berikutnya)
+            .bind(id)
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+
+        tx.commit().await?;
+        executed += 1;
+    }
+    Ok(executed)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::advance_due_if_past;
+    use super::{advance_due_if_past, run_due_all};
 
     #[test]
     fn due_date_only_advances_when_past() {
@@ -295,5 +365,25 @@ mod tests {
         assert_eq!(advance_due_if_past("2024-01-15", "2026-11-22", "bulanan"), "2026-12-15");
         assert_eq!(advance_due_if_past("2026-11-10", "2026-11-22", "mingguan"), "2026-11-24");
         assert_eq!(advance_due_if_past("2025-05-01", "2026-11-22", "tahunan"), "2027-05-01");
+    }
+
+    #[tokio::test]
+    async fn run_due_all_executes_once_and_advances() {
+        let db = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::raw_sql(include_str!("../../schema.sql")).execute(&db).await.unwrap();
+        sqlx::query("INSERT INTO users (id,email,password_hash,created_at) VALUES (1,'u@k.id','x','now')")
+            .execute(&db).await.unwrap();
+        sqlx::query("INSERT INTO accounts (id,user_id,nama,saldo_cents,created_at,updated_at) VALUES (1,1,'BCA',50000000,'now','now')")
+            .execute(&db).await.unwrap();
+        sqlx::query("INSERT INTO recurring (id,user_id,nama,kind,jumlah_cents,akun_id,frekuensi,next_due_date,aktif) VALUES (1,1,'Wifi','pengeluaran',10000000,1,'bulanan','2026-01-01',1)")
+            .execute(&db).await.unwrap();
+
+        let n1 = run_due_all(&db).await.unwrap();
+        let n2 = run_due_all(&db).await.unwrap();
+        assert_eq!(n1, 1);
+        assert_eq!(n2, 0);
+        let (saldo,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+            .fetch_one(&db).await.unwrap();
+        assert_eq!(saldo, 40_000_000);
     }
 }

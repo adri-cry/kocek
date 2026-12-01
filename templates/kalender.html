@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% set active = 'kalender' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, kind_label %}
+{% block title %}Kalender{% endblock %}
+{% block title_top %}Kalender Keuangan{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Kalender {{ bulan|bulan_full }} {{ tahun }}</h1>
+    <p class="lede">Peta pengeluaran dan pemasukan harian. Ketuk tanggal untuk melihat rincian atau mencatat transaksi.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="icon-btn btn-ghost" href="/kalender?bulan={{ bulan|prev_month }}" aria-label="Bulan sebelumnya" title="Bulan sebelumnya">{{ ico('chev-left') }}</a>
+    <form method="get" action="/kalender" class="month-picker">
+      <input id="kal-bulan" name="bulan" type="month" value="{{ bulan }}" aria-label="Pilih bulan" onchange="this.form.submit()">
+    </form>
+    <a class="icon-btn btn-ghost" href="/kalender?bulan={{ bulan|next_month }}" aria-label="Bulan berikutnya" title="Bulan berikutnya">{{ ico('chev-right') }}</a>
+    <button type="button" class="btn btn-accent" data-quick-open data-quick-date="{{ selected_tanggal }}">{{ ico('bolt') }} Catat {{ selected_tanggal[8:10] }} {{ bulan|bulan_label }}</button>
+  </div>
+</header>
+
+<section class="report-stats" aria-label="Ringkasan kalender bulan ini">
+  <div class="report-stat">
+    <span class="kicker">Pemasukan ({{ bulan|bulan_label }})</span>
+    <strong class="text-lime">{{ total_masuk_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Pengeluaran ({{ bulan|bulan_label }})</span>
+    <strong class="text-coral">{{ total_keluar_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Hari aktif transaksi</span>
+    <strong>{{ hari_aktif|default(0) }} hari</strong>
+  </div>
+  <div class="report-stat report-stat-net">
+    <span class="kicker">Rata-rata keluar / hari aktif</span>
+    <strong>{{ rata_keluar_cents|default(0)|rupiah }}</strong>
+  </div>
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-7">
+    <div class="card-head">
+      <h2>Peta harian</h2>
+      <div class="heat-legend" aria-label="Intensitas pengeluaran">
+        <span>Hemat</span>
+        <i class="heat-dot heat-0"></i>
+        <i class="heat-dot heat-1"></i>
+        <i class="heat-dot heat-2"></i>
+        <i class="heat-dot heat-3"></i>
+        <i class="heat-dot heat-4"></i>
+        <span>Tinggi</span>
+      </div>
+    </div>
+
+    <div class="cal-weekdays" aria-hidden="true">
+      <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+    </div>
+
+    <div class="cal-grid">
+      {% for cell in cells %}
+        {% if cell.empty %}
+          <div class="cal-cell is-empty" aria-hidden="true"></div>
+        {% else %}
+          <a
+            href="/kalender?bulan={{ bulan }}&tanggal={{ cell.tanggal }}"
+            class="cal-cell heat-{{ cell.heat }}{% if cell.is_selected %} is-selected{% endif %}{% if cell.is_today %} is-today{% endif %}"
+            aria-label="Tanggal {{ cell.tanggal }}, masuk {{ cell.masuk_cents|rupiah }}, keluar {{ cell.keluar_cents|rupiah }}"
+          >
+            <div class="cal-day-top">
+              <span class="cal-day-num mono">{{ cell.hari }}</span>
+              {% if cell.tx_count > 0 %}<span class="cal-count mono">{{ cell.tx_count }}x</span>{% endif %}
+            </div>
+            <div class="cal-day-vals">
+              {% if cell.masuk_cents > 0 %}<span class="cal-in mono">+{{ cell.masuk_cents|rupiah_short }}</span>{% endif %}
+              {% if cell.keluar_cents > 0 %}<span class="cal-out mono">-{{ cell.keluar_cents|rupiah_short }}</span>{% endif %}
+            </div>
+          </a>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <div>
+        <h2>Tanggal <span class="mono">{{ selected_tanggal }}</span></h2>
+      </div>
+      <button type="button" class="btn btn-sm btn-accent" data-quick-open data-quick-date="{{ selected_tanggal }}">{{ ico('plus') }} Catat</button>
+    </div>
+
+    <div class="hero-flow">
+      <span class="flow flow-in">Masuk {{ sel_masuk_cents|default(0)|rupiah }}</span>
+      <span class="flow flow-out">Keluar {{ sel_keluar_cents|default(0)|rupiah }}</span>
+    </div>
+
+    {% if day_tx is defined and day_tx|length > 0 %}
+      <ul class="day-tx-list mt">
+        {% for t in day_tx %}
+          <li class="day-tx-row">
+            <span class="day-tx-dot" style="background:{{ t.warna_kategori|default('#64748b') }}"></span>
+            <div class="day-tx-main">
+              <strong>{{ t.catatan if t.catatan else 'Tanpa catatan' }}</strong>
+              <small>{{ t.kategori if t.kategori else kind_label(t.kind) }} · {{ t.nama_akun }}{% if t.nama_tujuan %} → {{ t.nama_tujuan }}{% endif %}</small>
+            </div>
+            <div class="day-tx-right">
+              <span class="mono day-tx-amt {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
+                {% if t.kind == 'pemasukan' %}+{% elif t.kind == 'pengeluaran' %}-{% endif %}{{ t.jumlah_cents|rupiah }}
+              </span>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-xs"
+                  aria-label="Ubah transaksi"
+                  title="Ubah"
+                  data-tx-edit
+                  data-id="{{ t.id }}"
+                  data-kind="{{ t.kind }}"
+                  data-tanggal="{{ t.tanggal }}"
+                  data-cents="{{ t.jumlah_cents }}"
+                  data-akun="{{ t.akun_id }}"
+                  data-tujuan="{{ t.akun_tujuan_id|default('') }}"
+                  data-kategori="{{ t.kategori_id|default('') }}"
+                  data-catatan="{{ t.catatan }}"
+                  data-return="/kalender?bulan={{ bulan }}&tanggal={{ selected_tanggal }}"
+                >{{ ico('edit') }}</button>
+                <form method="post" action="/transaksi/{{ t.id }}/delete" class="form-inline-action">
+                  {{ ref_field('cal_del_' ~ t.id) }}
+                  <input type="hidden" name="return_to" value="/kalender?bulan={{ bulan }}&tanggal={{ selected_tanggal }}">
+                  <button class="icon-btn icon-btn-xs icon-btn-danger" type="submit" aria-label="Hapus transaksi" title="Hapus" onclick="return confirm('Yakin hapus transaksi ini?')">{{ ico('trash') }}</button>
+                </form>
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="mt">
+        {{ empty('Tidak ada transaksi', 'Belum ada pemasukan atau pengeluaran yang tercatat pada tanggal ini.') }}
+      </div>
+    {% endif %}
+  </article>
+</section>
+
+{% endblock %}

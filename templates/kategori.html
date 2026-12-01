@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% set active = 'kategori' %}
+{% from "_ui.html" import ico, empty, ref_field, badge %}
+{% block title %}Kategori{% endblock %}
+{% block title_top %}Kategori{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Kategori</h1>
+    <p class="lede">Kelola nama, warna, dan jenis kategori pengeluaran maupun pemasukan sesuai gaya belanjamu.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="/budget">{{ ico('pie') }} Atur anggaran</a>
+    <a class="btn btn-ghost" href="/transaksi">{{ ico('receipt') }} Ke transaksi</a>
+  </div>
+</header>
+
+{% if notice is defined and notice %}
+  <div class="alert alert-ok" role="status">{{ ico('check') }} <span>{{ notice }}</span></div>
+{% endif %}
+
+<section class="grid-12">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Tambah kategori</h2></div>
+    <form method="post" action="/kategori" class="form">
+      {{ ref_field('kategori_new') }}
+
+      <div class="field">
+        <label for="kat-nama">Nama kategori</label>
+        <input id="kat-nama" name="nama" type="text" maxlength="50" placeholder="Misal: Kopi & Jajan" required>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="kat-kind">Jenis</label>
+          <select id="kat-kind" name="kind" required>
+            <option value="pengeluaran">Pengeluaran</option>
+            <option value="pemasukan">Pemasukan</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="kat-bucket">Pos 50/30/20</label>
+          <select id="kat-bucket" name="bucket">
+            <option value="kebutuhan">Kebutuhan (50%)</option>
+            <option value="keinginan">Keinginan (30%)</option>
+            <option value="tabungan">Tabungan (20%)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="kat-warna">Warna penanda</label>
+        <div class="color-picker-row">
+          <input id="kat-warna" name="warna" type="color" value="#c8f169" class="color-input">
+          <div class="swatch-list" data-swatch-target="kat-warna">
+            {% for sw in ['#c8f169','#10b981','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#ff7a68','#f59e0b','#eab308','#94a3b8'] %}
+              <button type="button" class="swatch-btn" data-color="{{ sw }}" style="background:{{ sw }}" aria-label="Pilih warna {{ sw }}"></button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Tambah kategori</button>
+    </form>
+  </article>
+
+  <div class="span-8 stack">
+    <article class="card">
+      <div class="card-head">
+        <h2>Kategori pengeluaran</h2>
+        <span class="count-pill">{{ pengeluaran_list|default([])|length }}</span>
+      </div>
+      {% if pengeluaran_list is defined and pengeluaran_list|length > 0 %}
+        <div class="cat-list">
+          {% for c in pengeluaran_list %}
+            <div class="cat-item">
+              <div class="cat-row">
+                <span class="cat-swatch" style="background:{{ c.warna }}"></span>
+                <div class="cat-meta">
+                  <strong>{{ c.nama }} <span class="badge badge-net">{{ 'Keinginan 30%' if c.bucket == 'keinginan' else ('Tabungan 20%' if c.bucket == 'tabungan' else 'Kebutuhan 50%') }}</span></strong>
+                  <small class="mono">{{ c.tx_count }} transaksi{% if c.budget_count > 0 %} · {{ c.budget_count }} anggaran{% endif %}</small>
+                </div>
+                <div class="cat-actions">
+                  <details class="disclose cat-edit-disclose">
+                    <summary>{{ ico('edit') }} Ubah</summary>
+                    <form method="post" action="/kategori/{{ c.id }}/edit" class="form form-inline">
+                      {{ ref_field('kat_edit_' ~ c.id) }}
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="kn-{{ c.id }}">Nama</label>
+                          <input id="kn-{{ c.id }}" name="nama" type="text" maxlength="50" value="{{ c.nama }}" required>
+                        </div>
+                        <div class="field">
+                          <label for="kb-{{ c.id }}">Pos 50/30/20</label>
+                          <select id="kb-{{ c.id }}" name="bucket">
+                            <option value="kebutuhan"{% if c.bucket == 'kebutuhan' %} selected{% endif %}>Kebutuhan (50%)</option>
+                            <option value="keinginan"{% if c.bucket == 'keinginan' %} selected{% endif %}>Keinginan (30%)</option>
+                            <option value="tabungan"{% if c.bucket == 'tabungan' %} selected{% endif %}>Tabungan (20%)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <input type="hidden" name="kind" value="pengeluaran">
+                      <div class="cat-edit-foot">
+                        <input name="warna" type="color" value="{{ c.warna }}" class="color-input" aria-label="Warna {{ c.nama }}">
+                        <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Simpan</button>
+                      </div>
+                    </form>
+                  </details>
+                  <form method="post" action="/kategori/{{ c.id }}/delete" class="form-inline-action">
+                    {{ ref_field('kat_del_' ~ c.id) }}
+                    <button type="submit" class="icon-btn icon-btn-danger" title="Hapus kategori" aria-label="Hapus {{ c.nama }}" onclick="return confirm('Hapus kategori {{ c.nama }}? Transaksi lama tetap aman dan menjadi Tanpa kategori.')">{{ ico('trash') }}</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty('Belum ada kategori pengeluaran', 'Tambahkan kategori pengeluaran di sebelah kiri.') }}
+      {% endif %}
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <h2>Kategori pemasukan</h2>
+        <span class="count-pill">{{ pemasukan_list|default([])|length }}</span>
+      </div>
+      {% if pemasukan_list is defined and pemasukan_list|length > 0 %}
+        <div class="cat-list">
+          {% for c in pemasukan_list %}
+            <div class="cat-item">
+              <div class="cat-row">
+                <span class="cat-swatch" style="background:{{ c.warna }}"></span>
+                <div class="cat-meta">
+                  <strong>{{ c.nama }}</strong>
+                  <small class="mono">{{ c.tx_count }} transaksi</small>
+                </div>
+                <div class="cat-actions">
+                  <details class="disclose cat-edit-disclose">
+                    <summary>{{ ico('edit') }} Ubah</summary>
+                    <form method="post" action="/kategori/{{ c.id }}/edit" class="form form-inline">
+                      {{ ref_field('kat_edit_' ~ c.id) }}
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="kn-{{ c.id }}">Nama</label>
+                          <input id="kn-{{ c.id }}" name="nama" type="text" maxlength="50" value="{{ c.nama }}" required>
+                        </div>
+                        <div class="field">
+                          <label for="kk-{{ c.id }}">Jenis</label>
+                          <select id="kk-{{ c.id }}" name="kind">
+                            <option value="pengeluaran">Pengeluaran</option>
+                            <option value="pemasukan" selected>Pemasukan</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="cat-edit-foot">
+                        <input name="warna" type="color" value="{{ c.warna }}" class="color-input" aria-label="Warna {{ c.nama }}">
+                        <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Simpan</button>
+                      </div>
+                    </form>
+                  </details>
+                  <form method="post" action="/kategori/{{ c.id }}/delete" class="form-inline-action">
+                    {{ ref_field('kat_del_' ~ c.id) }}
+                    <button type="submit" class="icon-btn icon-btn-danger" title="Hapus kategori" aria-label="Hapus {{ c.nama }}" onclick="return confirm('Hapus kategori {{ c.nama }}? Transaksi lama tetap aman dan menjadi Tanpa kategori.')">{{ ico('trash') }}</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty('Belum ada kategori pemasukan', 'Buat kategori seperti Gaji, Bonus, atau Dividen.') }}
+      {% endif %}
+    </article>
+  </div>
+</section>
+
+{% endblock %}

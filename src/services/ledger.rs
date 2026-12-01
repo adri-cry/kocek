@@ -131,20 +131,21 @@ pub async fn ensure_default_categories(db: &SqlitePool, user_id: i64) -> AppResu
     if count.0 > 0 {
         return Ok(());
     }
-    for (nama, warna, kind) in [
-        ("Makan", "#d97706", "pengeluaran"),
-        ("Transport", "#0284c7", "pengeluaran"),
-        ("Rumah", "#059669", "pengeluaran"),
-        ("Hiburan", "#7c3aed", "pengeluaran"),
-        ("Kesehatan", "#dc2626", "pengeluaran"),
-        ("Gaji", "#0d9488", "pemasukan"),
-        ("Lainnya", "#475569", "pengeluaran"),
+    for (nama, warna, kind, bucket) in [
+        ("Makan", "#d97706", "pengeluaran", "kebutuhan"),
+        ("Transport", "#0284c7", "pengeluaran", "kebutuhan"),
+        ("Rumah", "#059669", "pengeluaran", "kebutuhan"),
+        ("Hiburan", "#7c3aed", "pengeluaran", "keinginan"),
+        ("Kesehatan", "#dc2626", "pengeluaran", "kebutuhan"),
+        ("Gaji", "#0d9488", "pemasukan", "kebutuhan"),
+        ("Lainnya", "#475569", "pengeluaran", "keinginan"),
     ] {
-        sqlx::query("INSERT OR IGNORE INTO categories (user_id, nama, warna, kind) VALUES (?, ?, ?, ?)")
+        sqlx::query("INSERT OR IGNORE INTO categories (user_id, nama, warna, kind, bucket) VALUES (?, ?, ?, ?, ?)")
             .bind(user_id)
             .bind(nama)
             .bind(warna)
             .bind(kind)
+            .bind(bucket)
             .execute(db)
             .await?;
     }
@@ -167,8 +168,29 @@ pub async fn user_accounts_json(db: &SqlitePool, user_id: i64) -> AppResult<Vec<
 
 /// Daftar kategori milik user dalam format JSON untuk dropdown/list template.
 pub async fn user_categories_json(db: &SqlitePool, user_id: i64) -> AppResult<Vec<serde_json::Value>> {
+    let rows: Vec<(i64, String, String, String, String)> = sqlx::query_as(
+        "SELECT id, nama, warna, kind, bucket FROM categories WHERE user_id = ? ORDER BY kind DESC, nama",
+    )
+    .bind(user_id)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, nama, warna, kind, bucket)| {
+            serde_json::json!({ "id": id, "nama": nama, "warna": warna, "kind": kind, "bucket": bucket })
+        })
+        .collect())
+}
+
+/// Maksimal 5 kategori terakhir yang dipakai user untuk tombol 1-ketuk di Quick-Add.
+pub async fn recent_categories_json(db: &SqlitePool, user_id: i64) -> AppResult<Vec<serde_json::Value>> {
     let rows: Vec<(i64, String, String, String)> = sqlx::query_as(
-        "SELECT id, nama, warna, kind FROM categories WHERE user_id = ? ORDER BY kind DESC, nama",
+        "SELECT c.id, c.nama, c.warna, c.kind \
+         FROM transactions t \
+         JOIN categories c ON c.id = t.kategori_id AND c.user_id = t.user_id \
+         WHERE t.user_id = ? \
+         GROUP BY c.id \
+         ORDER BY MAX(t.id) DESC LIMIT 5",
     )
     .bind(user_id)
     .fetch_all(db)
@@ -177,6 +199,69 @@ pub async fn user_categories_json(db: &SqlitePool, user_id: i64) -> AppResult<Ve
         .into_iter()
         .map(|(id, nama, warna, kind)| serde_json::json!({ "id": id, "nama": nama, "warna": warna, "kind": kind }))
         .collect())
+}
+
+/// Akun default untuk Quick-Add: akun dari transaksi terakhir, atau akun pertama milik user.
+pub async fn default_account_id(db: &SqlitePool, user_id: i64) -> AppResult<Option<i64>> {
+    let last_tx: Option<(i64,)> = sqlx::query_as(
+        "SELECT t.akun_id FROM transactions t \
+         JOIN accounts a ON a.id = t.akun_id AND a.user_id = t.user_id \
+         WHERE t.user_id = ? ORDER BY t.id DESC LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(db)
+    .await?;
+    if let Some((id,)) = last_tx {
+        return Ok(Some(id));
+    }
+    let first_acc: Option<(i64,)> =
+        sqlx::query_as("SELECT id FROM accounts WHERE user_id = ? ORDER BY id LIMIT 1")
+            .bind(user_id)
+            .fetch_optional(db)
+            .await?;
+    Ok(first_acc.map(|(id,)| id))
+}
+
+/// Terapkan efek mutasi saldo transaksi ke akun sumber (dan akun tujuan bila transfer).
+pub async fn apply_tx_balance(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    kind: &str,
+    akun_id: i64,
+    tujuan_id: Option<i64>,
+    amount: i64,
+) -> AppResult<()> {
+    match kind {
+        "pemasukan" | "penyesuaian" => apply_balance(tx, user_id, akun_id, amount).await,
+        "pengeluaran" => apply_balance(tx, user_id, akun_id, -amount).await,
+        "transfer" => {
+            let t = tujuan_id.ok_or_else(|| AppError::internal("transfer tanpa akun tujuan"))?;
+            apply_balance(tx, user_id, akun_id, -amount).await?;
+            apply_balance(tx, user_id, t, amount).await
+        }
+        _ => Err(AppError::bad("Jenis transaksi tidak dikenal.")),
+    }
+}
+
+/// Balik efek mutasi saldo transaksi sebelumnya (dipakai saat edit dan hapus transaksi).
+pub async fn reverse_tx_balance(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    kind: &str,
+    akun_id: i64,
+    tujuan_id: Option<i64>,
+    amount: i64,
+) -> AppResult<()> {
+    match kind {
+        "pemasukan" | "penyesuaian" => apply_balance(tx, user_id, akun_id, -amount).await,
+        "pengeluaran" => apply_balance(tx, user_id, akun_id, amount).await,
+        "transfer" => {
+            let t = tujuan_id.ok_or_else(|| AppError::internal("transfer tanpa akun tujuan"))?;
+            apply_balance(tx, user_id, akun_id, amount).await?;
+            apply_balance(tx, user_id, t, -amount).await
+        }
+        _ => Err(AppError::internal("jenis transaksi tidak dikenal")),
+    }
 }
 
 /// Tambah (atau kurang, lewat delta negatif) saldo akun. Akun harus milik `user_id`.

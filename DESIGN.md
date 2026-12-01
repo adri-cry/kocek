@@ -7,7 +7,7 @@ Dashboard keuangan gelap, tenang, dan presisi. Kanvas arang pekat, permukaan ara
 Kocek adalah pencatat keuangan pribadi: akun dan saldo, transaksi harian, cicilan, piutang, anggaran, tujuan, dan jadwal berulang. Antarmukanya memakai huruf sans-serif untuk teks UI dan angka monospace tabular untuk semua nominal, tanggal, dan persentase. Wordmark berupa teks biasa `kocek`, tanpa lambang atau glif dekoratif.
 
 - **R-21, alasan:** Pemilik produk secara eksplisit memilih arah gelap setelah menolak desain "buku kas kertas" yang terang. Ini bukan pilihan generik atau tren, melainkan keputusan owner, maka R-21 terpenuhi oleh pilihan eksplisit tersebut.
-- **Dial, alasan:** ENERGY 2, RHYTHM 2, MOTION 1. Aksen limau memberi energi sedang pada angka dan status aktif. Ritme sedang berasal dari hierarki Kartu Utama, kartu statistik, dan seksi, bukan dari dekorasi seragam. Gerak sengaja ditekan: hanya transisi warna dan border pada hover, tanpa animasi masuk, tanpa `transform`, tanpa stagger.
+- **Dial, alasan:** ENERGY 3, RHYTHM 3, MOTION 2. Aksen limau memberi energi tegas pada aksi kilat, angka masuk, dan status aktif. Transisi bottom-sheet/modal halus (`cubic-bezier`), numpad kalkulator taktil, chip kategori pintar 1-ketuk, dan toast umpan balik instan dibuka untuk memangkas friksi pencatatan menjadi 3 detik sambil tetap menghormati `prefers-reduced-motion` dan kontras WCAG AA.
 
 ## Tipografi
 

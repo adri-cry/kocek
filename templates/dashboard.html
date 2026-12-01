@@ -15,7 +15,6 @@
       <label for="dash-bulan">Bulan</label>
       <input id="dash-bulan" name="bulan" type="month" value="{{ bulan }}" onchange="this.form.submit()">
     </form>
-    <a class="btn btn-accent" href="/transaksi">{{ ico('plus') }} Catat transaksi</a>
   </div>
 </header>
 
@@ -23,8 +22,9 @@
   <article class="card card-hero">
     <div class="card-top">
       <span class="kicker">Total saldo seluruh akun</span>
+      <a class="text-link text-link-sm" href="/kalender?bulan={{ bulan }}">{{ ico('calendar') }} Kalender</a>
     </div>
-    <p class="hero-amount">{{ summary.saldo_cents|default(0)|rupiah }}</p>
+    <p class="hero-amount" data-live-saldo>{{ summary.saldo_cents|default(0)|rupiah }}</p>
     <div class="hero-flow">
       <span class="flow flow-in">Masuk {{ summary.pemasukan_cents|default(0)|rupiah }}</span>
       <span class="flow flow-out">Keluar {{ summary.pengeluaran_cents|default(0)|rupiah }}</span>
@@ -52,6 +52,87 @@
     <p class="stat-note">Pemasukan − pengeluaran + penyesuaian.</p>
   </article>
 </section>
+
+{% if insights is defined %}
+<section class="grid-12 pulse-grid" aria-label="Kesehatan keuangan, batas harian, dan level">
+  <article class="card span-4 pulse-safe">
+    <div>
+      <div class="card-top">
+        <span class="kicker">Aman dibelanjakan hari ini</span>
+        <a class="text-link text-link-sm" href="/budget">50/30/20</a>
+      </div>
+      {% if insights.sisa_hari_ini_cents >= 0 %}
+        <p class="pulse-big text-lime">{{ insights.sisa_hari_ini_cents|rupiah }}</p>
+      {% else %}
+        <p class="pulse-big text-coral">Lewat {{ (insights.sisa_hari_ini_cents * -1)|rupiah }}</p>
+      {% endif %}
+      <p class="stat-note">
+        Jatah {{ insights.jatah_harian_cents|rupiah }}/hari · Keluar hari ini <strong class="mono">{{ insights.keluar_hari_ini_cents|rupiah }}</strong>
+      </p>
+    </div>
+    <div class="hero-flow mt">
+      <span class="flow flow-adj">{{ insights.days_left }} hari ke gajian (tgl {{ insights.payday_day }})</span>
+      <span class="flow {% if insights.sisa_siklus_cents < 0 %}flow-out{% else %}flow-in{% endif %}">Sisa {{ insights.sisa_siklus_cents|rupiah_short }}</span>
+    </div>
+  </article>
+
+  <article class="card span-4 pulse-health">
+    <div class="health-wrap">
+      <div class="health-ring-box">
+        <svg class="health-ring" viewBox="0 0 100 100" role="img" aria-label="Skor kesehatan finansial {{ insights.health.total }} dari 100">
+          <circle cx="50" cy="50" r="40" class="donut-track" pathLength="100"></circle>
+          <circle cx="50" cy="50" r="40" class="donut-slice" pathLength="100"
+                  stroke="{% if insights.health.total >= 60 %}#c8f169{% elif insights.health.total >= 40 %}#f0b64b{% else %}#ff7a68{% endif %}"
+                  stroke-dasharray="{{ insights.health.total }} {{ 100 - insights.health.total }}"
+                  stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="donut-center">
+          <span class="health-num mono">{{ insights.health.total }}</span>
+          <span class="donut-label">skor</span>
+        </div>
+      </div>
+      <div class="health-meta">
+        <div class="health-head">
+          <span class="kicker">Kesehatan finansial</span>
+          {{ badge(insights.health.predikat, insights.health.tone) }}
+        </div>
+        <p class="health-tip">{{ insights.health.saran }}</p>
+        <div class="health-pillars mono">
+          <span>Kas {{ insights.health.arus_kas }}/25</span>
+          <span>Budget {{ insights.health.anggaran }}/25</span>
+          <span>Cicilan {{ insights.health.cicilan }}/25</span>
+          <span>Darurat {{ insights.health.cadangan }}/25</span>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="card span-4 pulse-tier">
+    <div>
+      <div class="card-top">
+        <span class="kicker">Kekayaan bersih</span>
+        <span class="badge badge-in">Lv.{{ insights.tier.level }} · {{ insights.tier.nama }}</span>
+      </div>
+      <p class="pulse-big {% if insights.net_worth_cents < 0 %}text-coral{% endif %}">{{ insights.net_worth_cents|rupiah }}</p>
+      <p class="stat-note mono">Kas {{ insights.kas_likuid_cents|default(0)|rupiah_short }} · Cicilan {{ insights.sisa_utang_cents|default(0)|rupiah_short }}</p>
+    </div>
+    <div class="pulse-tier-foot">
+      <div class="tier-prog">
+        {{ progress(insights.tier.pct, 100, '#c8f169') }}
+        {% if insights.tier.next %}
+          <small class="muted">Menuju {{ insights.tier.next }}</small>
+        {% else %}
+          <small class="text-lime">Level tertinggi tercapai</small>
+        {% endif %}
+      </div>
+      <div class="streak-bar {% if insights.logged_today %}is-hot{% endif %}">
+        {{ ico('bolt') }}
+        <span><strong>{{ insights.streak_days }} hari</strong> beruntun mencatat{% if not insights.logged_today %} · belum catat hari ini{% endif %}</span>
+      </div>
+    </div>
+  </article>
+</section>
+{% endif %}
 
 <section class="grid-12">
   <article class="card span-7">

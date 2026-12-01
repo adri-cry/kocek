@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS categories (
     nama      TEXT NOT NULL,
     warna     TEXT NOT NULL DEFAULT '#6366f1',
     kind      TEXT NOT NULL DEFAULT 'pengeluaran',
+    bucket    TEXT NOT NULL DEFAULT 'kebutuhan' CHECK (bucket IN ('kebutuhan','keinginan','tabungan')),
     UNIQUE (user_id, nama, kind)
 );
 
@@ -173,3 +174,13 @@ CREATE TABLE IF NOT EXISTS settings (
     nilai    TEXT NOT NULL,
     PRIMARY KEY (user_id, kunci)
 );
+
+CREATE TABLE IF NOT EXISTS ai_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role        TEXT NOT NULL CHECK (role IN ('user','assistant')),
+    content     TEXT NOT NULL,
+    draft_json  TEXT,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_msg_user ON ai_messages(user_id, id);

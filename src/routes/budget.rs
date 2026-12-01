@@ -71,6 +71,10 @@ pub async fn halaman(
     ctx.insert("gaji_cents".into(), json!(gaji_cents));
     ctx.insert("total_limit_cents".into(), json!(total_limit_cents));
     ctx.insert("total_terpakai_cents".into(), json!(total_terpakai_cents));
+    ctx.insert(
+        "insights".into(),
+        crate::services::insights::compute_user_insights(&state.db, uid).await?,
+    );
 
     render(&state, "budget.html", ctx)
 }

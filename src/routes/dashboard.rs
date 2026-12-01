@@ -247,9 +247,7 @@ pub async fn dashboard(
     .bind(uid)
     .fetch_all(&state.db)
     .await?;
-    ctx.insert(
-        "recent_tx".into(),
-        json!(recent
+    ctx.insert("recent_tx".into(), json!(recent
             .into_iter()
             .map(|(id, kind, tanggal, jumlah_cents, nama_akun, nama_tujuan, kategori, catatan)| {
                 json!({
@@ -259,6 +257,10 @@ pub async fn dashboard(
                 })
             })
             .collect::<Vec<_>>()),
+    );
+    ctx.insert(
+        "insights".into(),
+        crate::services::insights::compute_user_insights(&state.db, uid).await?,
     );
 
     render(&state, "dashboard.html", ctx)

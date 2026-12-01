@@ -20,9 +20,22 @@ fn static_version() -> String {
     hex::encode(h.finalize())[..8].to_string()
 }
 
+fn urlencode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
 pub fn load_templates() -> AppResult<Environment<'static>> {
     let mut env = Environment::new();
     env.add_global("static_v", static_version());
+    env.add_filter("urlencode", urlencode);
     env.add_filter("rupiah", crate::views::rupiah);
     env.add_filter("rupiah_short", crate::views::rupiah_short);
     env.add_filter("rupiah_int", crate::views::rupiah_int);

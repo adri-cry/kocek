@@ -1,24 +1,87 @@
 {% extends "base.html" %}
 {% set active = 'budget' %}
-{% from "_ui.html" import ico, empty, ref_field, progress %}
+{% from "_ui.html" import ico, empty, ref_field, progress, badge %}
 {% block title %}Anggaran{% endblock %}
 {% block title_top %}Anggaran{% endblock %}
 {% block content %}
 
 <header class="page-head">
   <div>
-    <h1>Anggaran</h1>
-    <p class="lede">Tentukan batas pengeluaran per kategori agar alokasi gaji tetap terkendali.</p>
+    <h1>Anggaran & Metode 50/30/20</h1>
+    <p class="lede">Kendalikan batas belanja harian mengikuti siklus tanggal gajian dan porsi ideal 50/30/20.</p>
   </div>
   <div class="page-head-actions">
     <form method="get" action="/budget" class="month-picker">
       <label for="budget-bulan-nav">Bulan</label>
       <input id="budget-bulan-nav" name="bulan" type="month" value="{{ bulan }}" onchange="this.form.submit()">
     </form>
+    <a class="btn btn-ghost" href="/kategori">{{ ico('tag') }} Pos 50/30/20</a>
   </div>
 </header>
 
-<section class="strip-stats" aria-label="Ringkasan anggaran bulan ini">
+{% if insights is defined %}
+<section class="safe-banner card">
+  <div class="safe-banner-left">
+    <span class="kicker">Siklus gajian aktif · <span class="mono">{{ insights.cycle_start }}</span> s/d <span class="mono">{{ insights.cycle_end }}</span> ({{ insights.days_left }} hari tersisa) <a class="text-link-inline" href="/settings">ubah tgl gajian</a></span>
+    <div class="safe-banner-nums">
+      <div>
+        <small class="muted">Aman dibelanjakan hari ini</small>
+        <strong class="mono {% if insights.sisa_hari_ini_cents < 0 %}text-coral{% else %}text-lime{% endif %}">
+          {% if insights.sisa_hari_ini_cents >= 0 %}{{ insights.sisa_hari_ini_cents|rupiah }}{% else %}Lewat {{ (insights.sisa_hari_ini_cents * -1)|rupiah }}{% endif %}
+        </strong>
+      </div>
+      <div>
+        <small class="muted">Jatah harian ideal</small>
+        <strong class="mono">{{ insights.jatah_harian_cents|rupiah }}/hari</strong>
+      </div>
+      <div>
+        <small class="muted">Terpakai siklus ini</small>
+        <strong class="mono">{{ insights.keluar_siklus_cents|rupiah }} <span class="muted">/ {{ insights.batas_siklus_cents|rupiah_short }}</span></strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card mt">
+  <div class="card-head">
+    <div>
+      <h2>Alokasi 50 / 30 / 20 siklus berjalan</h2>
+      <small class="muted">Acuan penghasilan periode ini: <strong class="mono">{{ insights.rule_503020.patokan_cents|rupiah }}</strong></small>
+    </div>
+    <a class="text-link text-link-sm" href="/kategori">Atur pengelompokan kategori</a>
+  </div>
+  <div class="rule-grid">
+    <div class="rule-card">
+      <div class="rule-top">
+        <strong>50% Kebutuhan pokok</strong>
+        <span class="mono {% if insights.rule_503020.kebutuhan_cents > insights.rule_503020.kebutuhan_target_cents %}text-coral{% else %}text-lime{% endif %}">{{ insights.rule_503020.kebutuhan_pct }}%</span>
+      </div>
+      <p class="rule-nums mono">{{ insights.rule_503020.kebutuhan_cents|rupiah }} <span>/ target {{ insights.rule_503020.kebutuhan_target_cents|rupiah }}</span></p>
+      {{ progress(insights.rule_503020.kebutuhan_cents, insights.rule_503020.kebutuhan_target_cents, '#ff7a68' if insights.rule_503020.kebutuhan_cents > insights.rule_503020.kebutuhan_target_cents else '#c8f169') }}
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-top">
+        <strong>30% Keinginan & gaya hidup</strong>
+        <span class="mono {% if insights.rule_503020.keinginan_cents > insights.rule_503020.keinginan_target_cents %}text-coral{% else %}text-lime{% endif %}">{{ insights.rule_503020.keinginan_pct }}%</span>
+      </div>
+      <p class="rule-nums mono">{{ insights.rule_503020.keinginan_cents|rupiah }} <span>/ target {{ insights.rule_503020.keinginan_target_cents|rupiah }}</span></p>
+      {{ progress(insights.rule_503020.keinginan_cents, insights.rule_503020.keinginan_target_cents, '#ff7a68' if insights.rule_503020.keinginan_cents > insights.rule_503020.keinginan_target_cents else '#f0b64b') }}
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-top">
+        <strong>20% Tabungan & tujuan</strong>
+        <span class="mono {% if insights.rule_503020.tabungan_cents >= insights.rule_503020.tabungan_target_cents %}text-lime{% else %}warn-text{% endif %}">{{ insights.rule_503020.tabungan_pct }}%</span>
+      </div>
+      <p class="rule-nums mono">{{ insights.rule_503020.tabungan_cents|rupiah }} <span>/ target {{ insights.rule_503020.tabungan_target_cents|rupiah }}</span></p>
+      {{ progress(insights.rule_503020.tabungan_cents, insights.rule_503020.tabungan_target_cents, '#10b981') }}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="strip-stats mt" aria-label="Ringkasan anggaran bulan ini">
   <div class="strip">
     <span class="kicker">Patokan gaji <a class="text-link text-link-sm" href="/settings">ubah</a></span>
     <strong>{{ gaji_cents|default(0)|rupiah }}</strong>
@@ -35,7 +98,7 @@
 
 <section class="grid-12 mt-lg">
   <article class="card span-4 form-sticky">
-    <div class="card-head"><h2>Atur batas anggaran</h2></div>
+    <div class="card-head"><h2>Atur batas per kategori</h2></div>
     <form method="post" action="/budget" class="form">
       {{ ref_field('budget_new') }}
       <div class="field">
@@ -70,7 +133,7 @@
             <h2>{{ b.nama_kategori }}</h2>
             <small class="mono kicker">{{ b.bulan }}</small>
           </div>
-          <form method="post" action="/budget/{{ b.id }}/delete" class="form">
+          <form method="post" action="/budget/{{ b.id }}/delete" class="form-inline-action">
             {{ ref_field('budget_delete_' ~ b.id) }}
             <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus anggaran" title="Hapus anggaran" onclick="return confirm('Yakin hapus anggaran ini?')">{{ ico('trash') }}</button>
           </form>
@@ -85,7 +148,7 @@
         </p>
       </article>
     {% else %}
-      <div class="card">{{ empty('Belum ada anggaran', 'Pasang batas untuk kategori pengeluaran utama bulan ini.') }}</div>
+      <div class="card">{{ empty('Belum ada anggaran per kategori', 'Pasang batas untuk kategori pengeluaran utama bulan ini.') }}</div>
     {% endfor %}
   </div>
 </section>

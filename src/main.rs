@@ -19,6 +19,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let templates = state::load_templates()?;
     let state = AppState { db: db.clone(), templates: std::sync::Arc::new(templates) };
 
+    // Jalankan pemeriksa jadwal berulang di latar belakang setiap 15 menit.
+    let bg_db = db.clone();
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(15 * 60));
+        loop {
+            ticker.tick().await;
+            match routes::recurring::run_due_all(&bg_db).await {
+                Ok(n) if n > 0 => tracing::info!(count = n, "jadwal berulang otomatis dicatat"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!(error = %e, "gagal mengecek jadwal berulang otomatis"),
+            }
+        }
+    });
+
     let app = Router::new()
         .route_service("/sw.js", ServeFile::new("static/sw.js"))
         .nest_service("/static", ServeDir::new("static"))

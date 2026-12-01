@@ -1,6 +1,9 @@
 pub mod accounts;
+pub mod ai;
 pub mod auth;
 pub mod budget;
+pub mod calendar;
+pub mod categories;
 pub mod dashboard;
 pub mod goals;
 pub mod loans;
@@ -42,7 +45,10 @@ pub fn router() -> Router<AppState> {
         .nest("/auth", auth::routes())
         .merge(dashboard::routes())
         .nest("/akun", accounts::routes())
+        .nest("/ai", ai::routes())
         .nest("/transaksi", transactions::routes())
+        .nest("/kategori", categories::routes())
+        .nest("/kalender", calendar::routes())
         .nest("/cicilan", loans::routes())
         .nest("/piutang", receivables::routes())
         .nest("/budget", budget::routes())

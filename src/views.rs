@@ -16,6 +16,22 @@ pub async fn base_ctx(state: &AppState, user_id: i64) -> AppResult<Map<String, V
     ctx.insert("bulan".into(), json!(crate::time::current_month_wib()));
     ctx.insert("tahun".into(), json!(crate::time::now_wib().year()));
     ctx.insert("today".into(), json!(crate::time::today_wib()));
+    ctx.insert(
+        "quick_akun".into(),
+        json!(crate::services::ledger::user_accounts_json(&state.db, user_id).await?),
+    );
+    ctx.insert(
+        "quick_kategori".into(),
+        json!(crate::services::ledger::user_categories_json(&state.db, user_id).await?),
+    );
+    ctx.insert(
+        "quick_recent_kat".into(),
+        json!(crate::services::ledger::recent_categories_json(&state.db, user_id).await?),
+    );
+    ctx.insert(
+        "quick_default_akun_id".into(),
+        json!(crate::services::ledger::default_account_id(&state.db, user_id).await?),
+    );
     Ok(ctx)
 }
 

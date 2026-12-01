@@ -294,12 +294,117 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     let pos_lunas = cicilan_all.find("LunasDuluan").unwrap(); // sudah lunas -> paling bawah
     assert!(pos_mepet < pos_laptop && pos_laptop < pos_lunas, "urutan jatuh tempo cicilan salah");
 
-    // 6. All main routes render HTTP 200 cleanly
-    for route in ["/", "/akun", "/akun/1", "/transaksi", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
+    // 6. All main routes render HTTP 200 cleanly (including /kategori, /kalender, /ai)
+    for route in ["/", "/akun", "/akun/1", "/ai", "/transaksi", "/kategori", "/kalender", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
         let (code, _, body) = http_call(port, "GET", route, Some(&cookie), None).await;
         assert_eq!(code, 200, "route {route} failed with status {code}: {body}");
         assert!(!body.contains("Terjadi kesalahan"), "route {route} returned error page");
     }
+
+    // 6b. Stage 1: Quick-Add JSON endpoint, Edit transaction balance reversal, Search, Category CRUD, Settings AI/Payday
+    let (s1_pre,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    let (s2_pre,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=2").fetch_one(&pool).await.unwrap();
+
+    // Create custom category -> assign via Quick-Add AJAX -> edit transaction account & nominal -> delete category safely
+    let (st, _, _) = http_call(
+        port, "POST", "/kategori", Some(&cookie),
+        Some("nama=Ngopi&kind=pengeluaran&warna=%23c8f169&ref_key=kat-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (kat_id,): (i64,) = sqlx::query_as("SELECT id FROM categories WHERE nama='Ngopi'")
+        .fetch_one(&pool).await.unwrap();
+
+    let (q_code, _, q_body) = http_call(
+        port, "POST", "/transaksi/quick", Some(&cookie),
+        Some(&format!("kind=pengeluaran&tanggal=2026-11-25&jumlah_cents=3500000&akun_id=1&kategori_id={kat_id}&catatan=Espresso+Pagi&ref_key=qtx-1")),
+    ).await;
+    assert_eq!(q_code, 200, "quick add failed: {q_body}");
+    let q_json: serde_json::Value = serde_json::from_str(&q_body).unwrap();
+    assert_eq!(q_json["ok"], serde_json::json!(true));
+    let quick_tx_id = q_json["id"].as_i64().unwrap();
+
+    let (s1_mid,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_mid, s1_pre - 3_500_000, "quick add harus memotong saldo akun 1");
+
+    // Edit transaksi: pindahkan dari akun 1 (Rp 35rb) ke akun 2 (Rp 50rb) -> akun 1 kembali penuh, akun 2 berkurang Rp 50rb
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/transaksi/{quick_tx_id}/edit"), Some(&cookie),
+        Some(&format!("kind=pengeluaran&tanggal=2026-11-25&jumlah_cents=5000000&akun_id=2&kategori_id={kat_id}&catatan=Espresso+Double&ref_key=etx-1")),
+    ).await;
+    assert_eq!(st, 303);
+    let (s1_post_edit,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    let (s2_post_edit,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=2").fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_post_edit, s1_pre, "edit pindah akun harus mengembalikan saldo akun lama");
+    assert_eq!(s2_post_edit, s2_pre - 5_000_000, "edit pindah akun harus memotong saldo akun baru");
+
+    // Search & filter transaksi + kalender tanggal spesifik
+    let (code, _, search_html) = http_call(port, "GET", "/transaksi?q=espresso&akun_id=2", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(search_html.contains("Espresso Double"));
+    let (code, _, cal_html) = http_call(port, "GET", "/kalender?bulan=2026-11&tanggal=2026-11-25", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(cal_html.contains("Espresso Double"));
+
+    // Hapus transaksi tadi agar ekspektasi saldo test selanjutnya tetap identik, lalu uji edit & hapus kategori
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/transaksi/{quick_tx_id}/delete"), Some(&cookie),
+        Some("ref_key=dtx-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/kategori/{kat_id}/edit"), Some(&cookie),
+        Some("nama=Kopi+Sore&kind=pengeluaran&warna=%2310b981&ref_key=kat-ed-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/kategori/{kat_id}/delete"), Some(&cookie),
+        Some("ref_key=kat-del-1"),
+    ).await;
+    assert_eq!(st, 303);
+
+    // Settings: simpan payday_day & konfigurasi endpoint AI, lalu verifikasi 50/30/20 & skor kesehatan
+    let (st, _, _) = http_call(
+        port, "POST", "/settings", Some(&cookie),
+        Some("gaji_cents=1000000000&payday_day=25&nama=TesterPro&ref_key=set-payday-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (_, _, bud_html) = http_call(port, "GET", "/budget", Some(&cookie), None).await;
+    assert!(bud_html.contains("50% Kebutuhan pokok"));
+    assert!(bud_html.contains("30% Keinginan"));
+    assert!(bud_html.contains("20% Tabungan"));
+    let (_, _, dash_s2) = http_call(port, "GET", "/", Some(&cookie), None).await;
+    assert!(dash_s2.contains("Aman dibelanjakan hari ini"));
+    assert!(dash_s2.contains("Kesehatan finansial"));
+    assert!(dash_s2.contains("tgl 25"));
+
+    // Stage 3: /ai/parse & /ai/chat (dalam mode analis lokal sebelum endpoint eksternal diisi)
+    let (p_code, _, p_body) = http_call(
+        port, "POST", "/ai/parse", Some(&cookie),
+        Some("teks=beli+kopi+25rb+pakai+bank"),
+    ).await;
+    assert_eq!(p_code, 200);
+    let p_json: serde_json::Value = serde_json::from_str(&p_body).unwrap();
+    assert_eq!(p_json["ok"], true);
+    assert_eq!(p_json["draft"]["jumlah_cents"], 2_500_000);
+    assert_eq!(p_json["draft"]["akun_id"], 2);
+
+    let (st, _, _) = http_call(
+        port, "POST", "/ai/chat", Some(&cookie),
+        Some("pesan=Catat+makan+siang+40rb+pakai+kas&ref_key=aichat-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (code, _, ai_html) = http_call(port, "GET", "/ai", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(ai_html.contains("Konfirmasi simpan"), "draf transaksi harus tampil di percakapan AI");
+
+    let (st, _, _) = http_call(
+        port, "POST", "/settings/ai", Some(&cookie),
+        Some("ai_base_url=http%3A%2F%2F127.0.0.1%3A20128%2Fv1&ai_model=gemini-2.5-flash&ai_api_key=sk-test&ref_key=ai-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (_, _, set_html) = http_call(port, "GET", "/settings", Some(&cookie), None).await;
+    assert!(set_html.contains("Siap dipakai"));
+    assert!(!set_html.contains("sk-test"), "API key mentah tidak boleh bocor di HTML");
 
     // 7. Styled error response on invalid transaction
     let (code, _, err_body) = http_call(

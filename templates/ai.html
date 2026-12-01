@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set active = 'ai' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, kind_label %}
+{% block title %}Kocek AI{% endblock %}
+{% block title_top %}Kocek AI{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Kocek AI</h1>
+    <p class="lede">Diskusikan pengeluaran, cek kebocoran anggaran, atau minta dibuatkan draf transaksi lewat kalimat sehari-hari.</p>
+  </div>
+  <div class="page-head-actions">
+    {% if ai_ready %}
+      {{ badge('LLM Aktif · ' ~ ai_model, 'in') }}
+    {% else %}
+      <a href="/settings#ai-card" class="btn btn-sm btn-ghost">{{ ico('gear') }} Mode Analis Lokal · Sambungkan LLM</a>
+    {% endif %}
+    {% if messages is defined and messages|length > 0 %}
+      <form method="post" action="/ai/clear" class="form-inline-action">
+        {{ ref_field('ai_clear') }}
+        <button type="submit" class="btn btn-sm btn-ghost" onclick="return confirm('Bersihkan seluruh riwayat percakapan?')">{{ ico('trash') }} Bersihkan</button>
+      </form>
+    {% endif %}
+  </div>
+</header>
+
+<section class="card ai-shell">
+  <div class="chip-row ai-prompts" aria-label="Contoh pertanyaan cepat">
+    <button type="button" class="cat-chip" data-ai-prompt="Bulan ini aku paling boros di kategori apa?">Boros di mana bulan ini?</button>
+    <button type="button" class="cat-chip" data-ai-prompt="Berapa batas aman belanja hari ini sampai gajian?">Batas aman jajan hari ini</button>
+    <button type="button" class="cat-chip" data-ai-prompt="Evaluasi beban cicilan dan skor kesehatan keuanganku.">Evaluasi cicilan & skor</button>
+    <button type="button" class="cat-chip" data-ai-prompt="Catat beli makan siang 35rb">Contoh draf: makan 35rb</button>
+  </div>
+
+  <div class="ai-thread" id="ai-thread">
+    {% if messages is defined and messages|length > 0 %}
+      {% for m in messages %}
+        <div class="ai-msg {% if m.role == 'user' %}ai-msg-user{% else %}ai-msg-bot{% endif %}">
+          <div class="ai-bubble">
+            <p class="ai-text">{{ m.content }}</p>
+            {% if m.draft %}
+              <form method="post" action="/transaksi" class="ai-draft-card">
+                {{ ref_field('ai_draft_' ~ m.id) }}
+                <input type="hidden" name="return_to" value="/ai">
+                <input type="hidden" name="kind" value="{{ m.draft.kind|default('pengeluaran') }}">
+                <input type="hidden" name="jumlah_cents" value="{{ m.draft.jumlah_cents|default(0) }}">
+                <input type="hidden" name="tanggal" value="{{ m.draft.tanggal|default(today) }}">
+                <input type="hidden" name="akun_id" value="{{ m.draft.akun_id|default(quick_default_akun_id|default('')) }}">
+                <input type="hidden" name="akun_tujuan_id" value="{{ m.draft.akun_tujuan_id|default('') }}">
+                <input type="hidden" name="kategori_id" value="{{ m.draft.kategori_id|default('') }}">
+                <input type="hidden" name="catatan" value="{{ m.draft.catatan|default('') }}">
+                <div class="ai-draft-head">
+                  {{ badge(kind_label(m.draft.kind|default('pengeluaran')), 'in' if m.draft.kind == 'pemasukan' else 'out') }}
+                  <strong class="mono">{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
+                </div>
+                <p class="ai-draft-meta">{{ m.draft.catatan|default('Tanpa catatan') }} · <span class="mono">{{ m.draft.tanggal|default(today) }}</span></p>
+                <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Konfirmasi simpan</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="ai-welcome">
+        {{ empty('Mulai mengobrol dengan Kocek AI', 'Tanyakan kondisi kas, sisa jatah harian, strategi melunasi cicilan, atau ketik "catat kopi 25rb pakai bca".') }}
+      </div>
+    {% endif %}
+  </div>
+
+  <form method="post" action="/ai/chat" class="ai-composer" id="ai-chat-form">
+    {{ ref_field('ai_chat') }}
+    <input type="text" id="ai-chat-input" name="pesan" maxlength="1000" placeholder="Tulis pertanyaan atau perintah catat transaksi..." autocomplete="off" required>
+    <button type="button" class="icon-btn smart-icon-btn" id="ai-voice-btn" title="Dikte suara" aria-label="Dikte suara">{{ ico('mic') }}</button>
+    <button type="submit" class="btn btn-accent">{{ ico('send') }} <span>Kirim</span></button>
+  </form>
+</section>
+
+{% endblock %}
