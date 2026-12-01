@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% set active = 'dashboard' %}
+{% from "_ui.html" import ico, empty, bars, donut, progress, badge, kind_label %}
+{% block title %}Beranda{% endblock %}
+{% block title_top %}Beranda{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Halo, {{ user.nama|default('teman') }}</h1>
+    <p class="lede">Ringkasan keuangan periode {{ bulan|bulan_label }} {{ tahun }}.</p>
+  </div>
+  <div class="page-head-actions">
+    <form method="get" action="/" class="month-picker">
+      <label for="dash-bulan">Bulan</label>
+      <input id="dash-bulan" name="bulan" type="month" value="{{ bulan }}" onchange="this.form.submit()">
+    </form>
+    <a class="btn btn-accent" href="/transaksi">{{ ico('plus') }} Catat transaksi</a>
+  </div>
+</header>
+
+<section class="hero-grid" aria-label="Ringkasan keuangan">
+  <article class="card card-hero">
+    <div class="card-top">
+      <span class="kicker">Total saldo seluruh akun</span>
+    </div>
+    <p class="hero-amount">{{ summary.saldo_cents|default(0)|rupiah }}</p>
+    <div class="hero-flow">
+      <span class="flow flow-in">Masuk {{ summary.pemasukan_cents|default(0)|rupiah }}</span>
+      <span class="flow flow-out">Keluar {{ summary.pengeluaran_cents|default(0)|rupiah }}</span>
+      {% if summary.penyesuaian_cents|default(0) != 0 %}
+        <span class="flow flow-adj">Penyesuaian {{ summary.penyesuaian_cents|rupiah }}</span>
+      {% endif %}
+    </div>
+  </article>
+
+  <article class="card card-stat">
+    <p class="kicker">Pemasukan</p>
+    <p class="stat-value text-lime">{{ summary.pemasukan_cents|default(0)|rupiah }}</p>
+    <p class="stat-note">Total uang masuk bulan {{ bulan|bulan_label }}.</p>
+  </article>
+
+  <article class="card card-stat">
+    <p class="kicker">Pengeluaran</p>
+    <p class="stat-value text-coral">{{ summary.pengeluaran_cents|default(0)|rupiah }}</p>
+    <p class="stat-note">Total uang keluar bulan {{ bulan|bulan_label }}.</p>
+  </article>
+
+  <article class="card card-stat">
+    <p class="kicker">Selisih bersih</p>
+    <p class="stat-value {% if summary.net_cents|default(0) < 0 %}text-coral{% else %}text-lime{% endif %}">{{ summary.net_cents|default(0)|rupiah }}</p>
+    <p class="stat-note">Pemasukan − pengeluaran + penyesuaian.</p>
+  </article>
+</section>
+
+<section class="grid-12">
+  <article class="card span-7">
+    <div class="card-head">
+      <h2>Arus kas 6 bulan</h2>
+      <a class="text-link" href="/laporan?bulan={{ bulan }}">Lihat laporan</a>
+    </div>
+    {{ bars(cashflow|default([])) }}
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <h2>Pengeluaran per kategori</h2>
+      <a class="text-link" href="/budget?bulan={{ bulan }}">Atur anggaran</a>
+    </div>
+    {{ donut(kategori|default([])) }}
+  </article>
+</section>
+
+<section class="grid-12 mt">
+  <article class="card span-6">
+    <div class="card-head">
+      <h2>Cicilan jatuh tempo (7 hari)</h2>
+      <span class="count-pill">{{ jatuh_tempo|default([])|length }}</span>
+    </div>
+    {% if jatuh_tempo is defined and jatuh_tempo|length > 0 %}
+      <ul class="mini-list">
+        {% for j in jatuh_tempo %}
+          <li class="mini-row">
+            <span class="mini-icon mini-icon-warn">{{ ico('calendar') }}</span>
+            <span class="mini-main"><strong>{{ j.nama }}</strong><small>Cicilan ke-{{ j.no }} · {{ j.jatuh_tempo }}</small></span>
+            <span class="mini-amount">{{ j.sisa_cents|rupiah }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      <a class="text-link mt" href="/cicilan">Kelola cicilan</a>
+    {% else %}
+      {{ empty('Tidak ada tagihan mendesak', 'Tidak ada cicilan jatuh tempo dalam 7 hari ke depan.') }}
+    {% endif %}
+  </article>
+
+  <article class="card span-6">
+    <div class="card-head">
+      <h2>Anggaran & tujuan</h2>
+      <a class="text-link" href="/goals">Kelola tujuan</a>
+    </div>
+    {% if (budget_warnings is defined and budget_warnings|length > 0) or (goals is defined and goals|length > 0) %}
+      <div class="mini-progress-list">
+        {% for b in budget_warnings|default([]) %}
+          <div class="mini-progress">
+            <div class="mini-progress-head"><span>Anggaran: {{ b.nama }}</span><span class="warn-text">{{ b.terpakai_cents|rupiah }} / {{ b.limit_cents|rupiah }}</span></div>
+            {{ progress(b.terpakai_cents, b.limit_cents, '#ff7a68') }}
+          </div>
+        {% endfor %}
+        {% for g in goals|default([]) %}
+          <div class="mini-progress">
+            <div class="mini-progress-head"><span>{{ g.nama }}</span><span>{{ g.terkumpul_cents|rupiah }} / {{ g.target_cents|rupiah }}</span></div>
+            {{ progress(g.terkumpul_cents, g.target_cents, '#c8f169') }}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {{ empty('Belum ada target dipantau', 'Pasang anggaran atau buat tujuan tabungan agar progresnya terlihat di sini.') }}
+    {% endif %}
+  </article>
+</section>
+
+<section class="card mt">
+  <div class="card-head">
+    <h2>Catatan terakhir</h2>
+    <a class="text-link" href="/transaksi">Semua transaksi</a>
+  </div>
+  {% if recent_tx is defined and recent_tx|length > 0 %}
+    <div class="table-scroll">
+      <table class="table table-responsive">
+        <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Akun</th><th>Jenis</th><th class="right">Jumlah</th></tr></thead>
+        <tbody>
+          {% for t in recent_tx %}
+            <tr>
+              <td class="mono nowrap col-hide-mobile">{{ t.tanggal }}</td>
+              <td class="col-main">
+                <strong>{{ t.catatan|default('Tanpa catatan') }}</strong>
+                <span class="cell-meta-mobile mono">{{ t.tanggal }} · {{ t.nama_akun|default('Tanpa akun') }} · {{ kind_label(t.kind) }}</span>
+              </td>
+              <td class="muted col-hide-mobile">{{ t.nama_akun|default('Tanpa akun') }}</td>
+              <td class="col-hide-mobile">{{ badge(kind_label(t.kind), 'in' if t.kind == 'pemasukan' else ('out' if t.kind == 'pengeluaran' else 'net')) }}</td>
+              <td class="right mono col-amount {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
+                {% if t.kind == 'pemasukan' %}+{% elif t.kind == 'pengeluaran' %}-{% endif %}{{ t.jumlah_cents|rupiah }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Belum ada transaksi', 'Catat pemasukan atau pengeluaran pertama untuk melihat aktivitas terbaru.') }}
+  {% endif %}
+</section>
+
+{% endblock %}

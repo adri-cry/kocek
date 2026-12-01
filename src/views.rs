@@ -1,0 +1,59 @@
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
+use axum::response::Html;
+use chrono::Datelike;
+use serde_json::{json, Map, Value};
+
+/// Context dasar yang dipakai semua halaman: identitas user + bulan & tanggal WIB berjalan.
+pub async fn base_ctx(state: &AppState, user_id: i64) -> AppResult<Map<String, Value>> {
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT email, COALESCE(NULLIF(username, ''), email) FROM users WHERE id = ?"
+    ).bind(user_id).fetch_optional(&state.db).await?;
+    let (email, nama) = row.ok_or(AppError::Unauthorized)?;
+    crate::services::ledger::ensure_default_categories(&state.db, user_id).await?;
+    let mut ctx = Map::new();
+    ctx.insert("user".into(), json!({ "id": user_id, "email": email, "nama": nama }));
+    ctx.insert("bulan".into(), json!(crate::time::current_month_wib()));
+    ctx.insert("tahun".into(), json!(crate::time::now_wib().year()));
+    ctx.insert("today".into(), json!(crate::time::today_wib()));
+    Ok(ctx)
+}
+
+pub fn render(state: &AppState, name: &str, ctx: Map<String, Value>) -> AppResult<Html<String>> {
+    let template = state.templates.get_template(name).map_err(|e| AppError::internal(e.to_string()))?;
+    let html = template.render(minijinja::value::Serde(ctx)).map_err(|e| AppError::internal(e.to_string()))?;
+    Ok(Html(html))
+}
+
+/// Konversi cents ke integer rupiah (untuk prefill `<input>` tanpa `.0`).
+pub fn rupiah_int(cents: i64) -> i64 {
+    cents / 100
+}
+
+/// Format cents -> "Rp 1.234.567" (tanpa desimal, dibulatkan ke rupiah terdekat).
+pub fn rupiah(cents: i64) -> String {
+    let neg = cents < 0;
+    let rupiah = cents.unsigned_abs().saturating_add(50) / 100;
+    let mut s = rupiah.to_string();
+    let mut out = String::new();
+    while s.len() > 3 {
+        let len = s.len();
+        out.insert_str(0, &format!(".{}", &s[len - 3..]));
+        s.truncate(len - 3);
+    }
+    let result = format!("Rp {}{}", s, out);
+    if neg { format!("-{}", result) } else { result }
+}
+
+/// Versi pendek: 1.5jt, 2rb, 3M. Input juga cents.
+pub fn rupiah_short(cents: i64) -> String {
+    let neg = cents < 0;
+    let v = cents.unsigned_abs().saturating_add(50) / 100;
+    let (n, suffix) = if v >= 1_000_000_000 { (v as f64 / 1e9, "M") }
+        else if v >= 1_000_000 { (v as f64 / 1e6, "jt") }
+        else if v >= 1_000 { (v as f64 / 1e3, "rb") }
+        else { (v as f64, "") };
+    let formatted = format!("{:.1}", n);
+    let text = formatted.strip_suffix(".0").unwrap_or(&formatted);
+    format!("{}{}{}", if neg { "-" } else { "" }, text, suffix)
+}

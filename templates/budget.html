@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% set active = 'budget' %}
+{% from "_ui.html" import ico, empty, ref_field, progress %}
+{% block title %}Anggaran{% endblock %}
+{% block title_top %}Anggaran{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Anggaran</h1>
+    <p class="lede">Tentukan batas pengeluaran per kategori agar alokasi gaji tetap terkendali.</p>
+  </div>
+  <div class="page-head-actions">
+    <form method="get" action="/budget" class="month-picker">
+      <label for="budget-bulan-nav">Bulan</label>
+      <input id="budget-bulan-nav" name="bulan" type="month" value="{{ bulan }}" onchange="this.form.submit()">
+    </form>
+  </div>
+</header>
+
+<section class="strip-stats" aria-label="Ringkasan anggaran bulan ini">
+  <div class="strip">
+    <span class="kicker">Patokan gaji <a class="text-link text-link-sm" href="/settings">ubah</a></span>
+    <strong>{{ gaji_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="strip">
+    <span class="kicker">Total dianggarkan ({{ bulan|bulan_label }})</span>
+    <strong>{{ total_limit_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="strip">
+    <span class="kicker">Terpakai ({{ bulan|bulan_label }})</span>
+    <strong class="{% if (total_terpakai_cents|default(0)) > (total_limit_cents|default(0)) and (total_limit_cents|default(0)) > 0 %}text-coral{% endif %}">{{ total_terpakai_cents|default(0)|rupiah }}</strong>
+  </div>
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Atur batas anggaran</h2></div>
+    <form method="post" action="/budget" class="form">
+      {{ ref_field('budget_new') }}
+      <div class="field">
+        <label for="kategori_id">Kategori</label>
+        <select id="kategori_id" name="kategori_id" required>
+          <option value="">Pilih kategori</option>
+          {% for k in kategori|default([]) %}<option value="{{ k.id }}">{{ k.nama }}</option>{% endfor %}
+        </select>
+        {% if not kategori is defined or kategori|length == 0 %}<p class="hint hint-warn">Belum ada kategori pengeluaran.</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="bulan">Bulan</label>
+        <input id="bulan" name="bulan" type="month" value="{{ bulan|default('') }}" required>
+      </div>
+      <div class="field">
+        <label for="limit">Batas (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="limit" type="text" inputmode="numeric" data-money="limit-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="limit-cents" name="limit_cents"></div>
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Simpan anggaran</button>
+    </form>
+  </article>
+
+  <div class="span-8 stack">
+    {% for b in budget|default([]) %}
+      {% set sisa = (b.limit_cents|int) - (b.terpakai_cents|int) %}
+      {% set bar_color = '#ff7a68' if sisa < 0 else (b.warna|default('#c8f169')) %}
+      <article class="card budget-card">
+        <div class="budget-head">
+          <span class="budget-dot" style="background:{{ b.warna|default('#c8f169') }}"></span>
+          <div class="budget-name">
+            <h2>{{ b.nama_kategori }}</h2>
+            <small class="mono kicker">{{ b.bulan }}</small>
+          </div>
+          <form method="post" action="/budget/{{ b.id }}/delete" class="form">
+            {{ ref_field('budget_delete_' ~ b.id) }}
+            <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus anggaran" title="Hapus anggaran" onclick="return confirm('Yakin hapus anggaran ini?')">{{ ico('trash') }}</button>
+          </form>
+        </div>
+        <div class="budget-numbers">
+          <strong>{{ b.terpakai_cents|rupiah }}</strong>
+          <span>dari batas {{ b.limit_cents|rupiah }}</span>
+        </div>
+        {{ progress(b.terpakai_cents, b.limit_cents, bar_color) }}
+        <p class="budget-foot {% if sisa < 0 %}text-coral{% endif %}">
+          {% if sisa < 0 %}{{ ico('alert') }} Melebihi batas {{ (sisa * -1)|rupiah }}{% else %}{{ ico('check') }} Sisa {{ sisa|rupiah }}{% endif %}
+        </p>
+      </article>
+    {% else %}
+      <div class="card">{{ empty('Belum ada anggaran', 'Pasang batas untuk kategori pengeluaran utama bulan ini.') }}</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set active = 'settings' %}
+{% from "_ui.html" import ico, ref_field %}
+{% block title %}Pengaturan{% endblock %}
+{% block title_top %}Pengaturan{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Pengaturan</h1>
+    <p class="lede">Preferensi dasar dan informasi akun yang sedang aktif.</p>
+  </div>
+</header>
+
+{% if error is defined and error %}<div class="alert alert-error" role="alert">{{ ico('alert') }} <span>{{ error }}</span></div>{% endif %}
+{% if notice is defined and notice %}<div class="alert alert-ok" role="status">{{ ico('check') }} <span>{{ notice }}</span></div>{% endif %}
+
+<section class="grid-12">
+  <article class="card span-6">
+    <div class="card-head"><h2>Patokan gaji bulanan</h2></div>
+    <form method="post" action="/settings" class="form">
+      {{ ref_field('settings_save') }}
+      <div class="field">
+        <label for="gaji">Gaji per bulan (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="gaji" type="text" inputmode="numeric" data-money="gaji-cents" value="{{ settings.gaji_cents|default(0)|rupiah_int }}" autocomplete="off" required>
+        <input type="hidden" id="gaji-cents" name="gaji_cents" value="{{ settings.gaji_cents|default(0) }}"></div>
+        <p class="hint">Ditampilkan sebagai acuan alokasi saat kamu menyusun anggaran bulanan.</p>
+      </div>
+      <button class="btn btn-accent" type="submit">{{ ico('check') }} Simpan pengaturan</button>
+    </form>
+  </article>
+
+  <article class="card span-6 settings-side">
+    <div class="card-head"><h2>Identitas akun</h2></div>
+    <dl class="kv">
+      <div><dt>Nama</dt><dd>{{ user.nama|default('Belum diisi') }}</dd></div>
+      <div><dt>Email</dt><dd>{{ user.email|default('Belum diisi') }}</dd></div>
+      <div><dt>Periode aktif</dt><dd class="mono">{{ bulan|default('Belum diisi') }}</dd></div>
+      <div><dt>Tanggal WIB</dt><dd class="mono">{{ today|default('') }}</dd></div>
+    </dl>
+    <div class="settings-danger">
+      <h3>Akhiri sesi</h3>
+      <p>Sesi ini akan berakhir. Catatan tetap tersimpan di berkas SQLite di server.</p>
+      <form method="post" action="/auth/logout">
+        <button class="btn btn-sm btn-danger-ghost" type="submit">{{ ico('logout') }} Keluar</button>
+      </form>
+    </div>
+  </article>
+</section>
+
+{% endblock %}

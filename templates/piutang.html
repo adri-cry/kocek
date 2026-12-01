@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% set active = 'piutang' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, progress, akun_field %}
+{% block title %}Piutang{% endblock %}
+{% block title_top %}Piutang{% endblock %}
+{% block content %}
+
+{% set sum = namespace(total=0, sisa=0, lunas=0) %}
+{% for p in piutang|default([]) %}
+  {% set sum.total = sum.total + (p.jumlah_cents|int) %}
+  {% set sum.sisa = sum.sisa + ((p.jumlah_cents|int) - (p.dibayar_cents|int)) %}
+  {% if p.status == 'LUNAS' %}{% set sum.lunas = sum.lunas + 1 %}{% endif %}
+{% endfor %}
+
+<header class="page-head">
+  <div>
+    <h1>Piutang</h1>
+    <p class="lede">Catat pinjaman yang diberikan ke orang lain beserta progres pengembaliannya.</p>
+  </div>
+</header>
+
+<section class="strip-stats" aria-label="Ringkasan piutang">
+  <div class="strip"><span class="kicker">Total piutang</span><strong>{{ sum.total|rupiah }}</strong></div>
+  <div class="strip"><span class="kicker">Belum kembali</span><strong class="text-coral">{{ sum.sisa|rupiah }}</strong></div>
+  <div class="strip"><span class="kicker">Sudah lunas</span><strong class="text-lime">{{ sum.lunas }} orang</strong></div>
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Catat piutang baru</h2></div>
+    <form method="post" action="/piutang" class="form">
+      {{ ref_field('piutang_new') }}
+      <div class="field">
+        <label for="nama-piutang">Nama peminjam</label>
+        <input id="nama-piutang" name="nama" type="text" maxlength="100" placeholder="Misal: Rina" required>
+      </div>
+      <div class="field">
+        <label for="jumlah-piutang">Jumlah (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="jumlah-piutang" type="text" inputmode="numeric" data-money="jumlah-piutang-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="jumlah-piutang-cents" name="jumlah_cents"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="jatuh_tempo">Jatuh tempo <span class="opt">opsional</span></label>
+          <input id="jatuh_tempo" name="jatuh_tempo" type="date">
+        </div>
+        <div class="field">
+          <label for="janji_kembali">Janji kembali <span class="opt">opsional</span></label>
+          <input id="janji_kembali" name="janji_kembali" type="date">
+        </div>
+      </div>
+      {{ akun_field('akun-piutang', akun|default([])) }}
+      <div class="field">
+        <label for="catatan-piutang">Catatan <span class="opt">opsional</span></label>
+        <input id="catatan-piutang" name="catatan" type="text" maxlength="200" placeholder="Misal: talangan makan siang">
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Simpan piutang</button>
+    </form>
+  </article>
+
+  <div class="span-8 stack">
+    {% for p in piutang|default([]) %}
+      {% set sisa = (p.jumlah_cents|int) - (p.dibayar_cents|int) %}
+      <article class="card piutang-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ p.nama }}</h2>
+            <span class="kicker mono">Jatuh tempo: {{ p.jatuh_tempo|default('Tidak ditentukan') }}</span>
+          </div>
+          {% if p.status == 'LUNAS' %}{{ badge('Lunas', 'in') }}
+          {% elif (p.dibayar_cents|int) > 0 %}{{ badge('Sebagian', 'warn') }}
+          {% else %}{{ badge('Belum bayar', 'out') }}{% endif %}
+        </div>
+        <p class="piutang-amount">{{ p.jumlah_cents|rupiah }}</p>
+        <div class="piutang-progress">
+          {{ progress(p.dibayar_cents, p.jumlah_cents, '#c8f169') }}
+          <span class="muted">{{ p.dibayar_cents|rupiah }} kembali</span>
+        </div>
+        {% if p.janji_kembali %}<p class="piutang-note">{{ ico('calendar') }} Janji kembali: {{ p.janji_kembali }}</p>{% endif %}
+        <div class="piutang-actions">
+          {% if sisa > 0 %}
+            <details class="disclose">
+              <summary>{{ ico('check') }} Catat pembayaran</summary>
+              <form method="post" action="/piutang/{{ p.id }}/pay" class="form form-inline">
+                {{ ref_field('piutang_pay_' ~ p.id) }}
+                <div class="field">
+                  <label for="bayar-p-{{ p.id }}">Jumlah diterima (rupiah)</label>
+                  <div class="input-prefix"><span>Rp</span><input id="bayar-p-{{ p.id }}" type="text" inputmode="numeric" data-money="bayar-p-cents-{{ p.id }}" value="{{ sisa|rupiah_int }}" autocomplete="off" required>
+                  <input type="hidden" id="bayar-p-cents-{{ p.id }}" name="jumlah_cents" value="{{ sisa }}"></div>
+                </div>
+                {{ akun_field('bayar-p-akun-' ~ p.id, akun|default([])) }}
+                <button class="btn btn-sm btn-accent" type="submit">Terima pembayaran</button>
+              </form>
+            </details>
+          {% endif %}
+          <form method="post" action="/piutang/{{ p.id }}/delete" class="form">
+            {{ ref_field('piutang_delete_' ~ p.id) }}
+            <button class="btn btn-sm btn-danger-ghost" type="submit" onclick="return confirm('Yakin hapus piutang ini?')">{{ ico('trash') }} Hapus</button>
+          </form>
+        </div>
+      </article>
+    {% else %}
+      <div class="card">{{ empty('Belum ada piutang', 'Belum ada catatan pinjaman ke orang lain saat ini.') }}</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

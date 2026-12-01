@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% set active = 'recurring' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, akun_field, kind_label %}
+{% block title %}Berulang{% endblock %}
+{% block title_top %}Berulang{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Transaksi Berulang</h1>
+    <p class="lede">Simpan jadwal rutin seperti gaji, sewa, atau langganan lalu catat dengan satu klik saat jatuh tempo.</p>
+  </div>
+</header>
+
+{% if notice is defined and notice %}
+  <div class="alert alert-ok" role="status">{{ ico('check') }} <span>{{ notice }}</span></div>
+{% endif %}
+
+<section class="grid-12">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Tambah jadwal berulang</h2></div>
+    <form method="post" action="/recurring" class="form">
+      {{ ref_field('recurring_new') }}
+      <div class="field">
+        <label for="nama-rec">Nama jadwal</label>
+        <input id="nama-rec" name="nama" type="text" maxlength="100" placeholder="Misal: Gaji bulanan" required>
+      </div>
+      <div class="field">
+        <label for="kind-rec">Jenis</label>
+        <select id="kind-rec" name="kind" required>
+          <option value="pengeluaran">Pengeluaran</option>
+          <option value="pemasukan">Pemasukan</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="jumlah-rec">Jumlah (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="jumlah-rec" type="text" inputmode="numeric" data-money="jumlah-rec-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="jumlah-rec-cents" name="jumlah_cents"></div>
+      </div>
+      {{ akun_field('akun-rec', akun|default([]), true) }}
+      <div class="field">
+        <label for="kategori-rec">Kategori <span class="opt">opsional</span></label>
+        <select id="kategori-rec" name="kategori_id">
+          <option value="">Tanpa kategori</option>
+          {% for k in kategori|default([]) %}<option value="{{ k.id }}">{{ k.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="frekuensi">Frekuensi</label>
+          <select id="frekuensi" name="frekuensi">
+            <option value="bulanan">Bulanan</option>
+            <option value="mingguan">Mingguan</option>
+            <option value="tahunan">Tahunan</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="next_due_date">Jatuh berikutnya</label>
+          <input id="next_due_date" name="next_due_date" type="date" value="{{ today }}" required>
+        </div>
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Simpan jadwal</button>
+    </form>
+  </article>
+
+  <article class="card span-8">
+    <div class="card-head">
+      <h2>Daftar jadwal</h2>
+      <span class="count-pill">{{ recurring|default([])|length }}</span>
+    </div>
+    {% if recurring is defined and recurring|length > 0 %}
+      <div class="table-scroll">
+        <table class="table table-responsive">
+          <thead><tr><th>Nama</th><th>Jenis</th><th>Jatuh berikutnya</th><th>Akun</th><th class="right">Jumlah</th><th class="right">Aksi</th></tr></thead>
+          <tbody>
+            {% for r in recurring %}
+              <tr class="{% if not r.aktif %}is-off{% endif %}">
+                <td class="col-main">
+                  <strong>{{ r.nama }}</strong>
+                  <span class="cell-sub">{{ r.frekuensi }}</span>
+                  <span class="cell-meta-mobile mono">{{ r.next_due_date }} · {{ r.nama_akun|default('Tanpa akun') }} · {{ kind_label(r.kind) }}</span>
+                </td>
+                <td class="col-hide-mobile">{{ badge(kind_label(r.kind), 'in' if r.kind == 'pemasukan' else 'out') }}</td>
+                <td class="mono nowrap col-hide-mobile">{{ r.next_due_date }}</td>
+                <td class="muted col-hide-mobile">{{ r.nama_akun|default('Tanpa akun') }}</td>
+                <td class="right mono col-amount {% if r.kind == 'pemasukan' %}text-lime{% else %}text-coral{% endif %}">
+                  {% if r.kind == 'pemasukan' %}+{% else %}-{% endif %}{{ r.jumlah_cents|rupiah }}
+                </td>
+                <td class="right col-actions">
+                  <div class="row-actions">
+                    <form method="post" action="/recurring/{{ r.id }}/run" class="form">
+                      {{ ref_field('recurring_run_' ~ r.id) }}
+                      <button class="icon-btn" type="submit" aria-label="Catat transaksi sekarang" title="Catat sekarang" onclick="return confirm('Catat transaksi untuk jadwal ini hari ini?')">{{ ico('play') }}</button>
+                    </form>
+                    <form method="post" action="/recurring/{{ r.id }}/toggle" class="form">
+                      {{ ref_field('recurring_toggle_' ~ r.id) }}
+                      <button class="icon-btn" type="submit" aria-label="Aktifkan atau nonaktifkan" title="{{ 'Nonaktifkan' if r.aktif else 'Aktifkan' }}">{{ ico('repeat') }}</button>
+                    </form>
+                    <form method="post" action="/recurring/{{ r.id }}/delete" class="form">
+                      {{ ref_field('recurring_delete_' ~ r.id) }}
+                      <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus" title="Hapus" onclick="return confirm('Yakin hapus jadwal ini?')">{{ ico('trash') }}</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="table-hint">Tombol putar mencatat transaksi dan memajukan tanggal jatuh tempo berikutnya. Baris redup menandakan jadwal sedang nonaktif.</p>
+    {% else %}
+      {{ empty('Belum ada jadwal berulang', 'Tambahkan gaji atau langganan bulanan supaya mudah dicatat ulang.') }}
+    {% endif %}
+  </article>
+</section>
+
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% set active = 'transaksi' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, kind_label %}
+{% block title %}Transaksi{% endblock %}
+{% block title_top %}Transaksi{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Transaksi</h1>
+    <p class="lede">Catat pemasukan, pengeluaran, transfer antar akun, dan penyesuaian saldo.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="/transaksi/export.csv?bulan={{ filter_bulan|default('all') }}&kind={{ filter_kind|default('') }}">{{ ico('download') }} Ekspor CSV</a>
+  </div>
+</header>
+
+<section class="grid-12">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Catat transaksi baru</h2></div>
+    <form method="post" action="/transaksi" class="form">
+      {{ ref_field('transaksi_new') }}
+
+      <div class="field">
+        <label for="kind">Jenis</label>
+        <select id="kind" name="kind" required>
+          <option value="pengeluaran">Pengeluaran</option>
+          <option value="pemasukan">Pemasukan</option>
+          <option value="transfer">Transfer antar akun</option>
+          <option value="penyesuaian">Penyesuaian saldo</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="jumlah">Jumlah (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="jumlah" type="text" inputmode="numeric" data-money="jumlah-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="jumlah-cents" name="jumlah_cents"></div>
+        <p id="jumlah-hint" class="hint" hidden>Untuk penyesuaian berkurang, awali angka dengan tanda minus.</p>
+      </div>
+
+      <div class="field">
+        <label for="tanggal">Tanggal</label>
+        <input id="tanggal" name="tanggal" type="date" value="{{ today }}" required>
+      </div>
+
+      <div class="field">
+        <label for="akun_id">Akun</label>
+        <select id="akun_id" name="akun_id" required>
+          <option value="">Pilih akun</option>
+          {% for a in akun|default([]) %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+        </select>
+        {% if not akun is defined or akun|length == 0 %}
+          <p class="hint hint-warn">Belum ada akun. <a class="text-link" href="/akun">Buat akun dulu</a>.</p>
+        {% endif %}
+      </div>
+
+      <details id="transfer-details" class="disclose">
+        <summary>{{ ico('wallet') }} Akun tujuan transfer</summary>
+        <div class="field">
+          <label for="akun_tujuan_id">Akun tujuan</label>
+          <select id="akun_tujuan_id" name="akun_tujuan_id">
+            <option value="">Pilih akun tujuan</option>
+            {% for a in akun|default([]) %}<option value="{{ a.id }}">{{ a.nama }}</option>{% endfor %}
+          </select>
+          <p class="hint">Wajib diisi jika jenis transaksi adalah Transfer.</p>
+        </div>
+      </details>
+
+      <div class="field">
+        <label for="kategori_id">Kategori <span class="opt">opsional</span></label>
+        <select id="kategori_id" name="kategori_id">
+          <option value="">Tanpa kategori</option>
+          {% for k in kategori|default([]) %}<option value="{{ k.id }}">{{ k.nama }}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="catatan">Catatan</label>
+        <input id="catatan" name="catatan" type="text" maxlength="200" placeholder="Misal: beli makan siang">
+      </div>
+
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Simpan transaksi</button>
+    </form>
+  </article>
+
+  <article class="card span-8">
+    <div class="card-head">
+      <h2>Daftar transaksi</h2>
+      <span class="count-pill">{{ transaksi|default([])|length }}</span>
+    </div>
+
+    <form method="get" action="/transaksi" class="filter-bar">
+      <div class="field">
+        <label for="filter-bulan">Bulan</label>
+        <input id="filter-bulan" name="bulan" type="month" value="{% if filter_bulan and filter_bulan != 'all' %}{{ filter_bulan }}{% endif %}">
+      </div>
+      <div class="field">
+        <label for="filter-kind">Jenis</label>
+        <select id="filter-kind" name="kind">
+          <option value="">Semua jenis</option>
+          <option value="pengeluaran"{% if filter_kind == 'pengeluaran' %} selected{% endif %}>Pengeluaran</option>
+          <option value="pemasukan"{% if filter_kind == 'pemasukan' %} selected{% endif %}>Pemasukan</option>
+          <option value="transfer"{% if filter_kind == 'transfer' %} selected{% endif %}>Transfer</option>
+          <option value="penyesuaian"{% if filter_kind == 'penyesuaian' %} selected{% endif %}>Penyesuaian</option>
+        </select>
+      </div>
+      <button class="btn btn-ghost" type="submit">{{ ico('search') }} Filter</button>
+      {% if (filter_bulan and filter_bulan != 'all') or filter_kind %}
+        <a class="btn btn-ghost" href="/transaksi">Reset</a>
+      {% endif %}
+    </form>
+
+    {% if transaksi is defined and transaksi|length > 0 %}
+      <div class="hero-flow mt">
+        <span class="flow flow-in">Masuk {{ total_masuk_cents|default(0)|rupiah }}</span>
+        <span class="flow flow-out">Keluar {{ total_keluar_cents|default(0)|rupiah }}</span>
+      </div>
+      <div class="table-scroll">
+        <table class="table table-responsive">
+          <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Akun</th><th>Jenis</th><th class="right">Jumlah</th><th class="right">Aksi</th></tr></thead>
+          <tbody>
+            {% for t in transaksi %}
+              <tr>
+                <td class="mono nowrap col-hide-mobile">{{ t.tanggal }}</td>
+                <td class="col-main">
+                  <strong>{{ t.catatan|default('Tanpa catatan') }}</strong>
+                  <span class="cell-sub">{{ t.kategori|default('Tanpa kategori') }}{% if t.nama_tujuan %} · ke {{ t.nama_tujuan }}{% endif %}</span>
+                  <span class="cell-meta-mobile mono">{{ t.tanggal }} · {{ t.nama_akun|default('Tanpa akun') }} · {{ kind_label(t.kind) }}</span>
+                </td>
+                <td class="muted col-hide-mobile">{{ t.nama_akun|default('Tanpa akun') }}</td>
+                <td class="col-hide-mobile">{{ badge(kind_label(t.kind), 'in' if t.kind == 'pemasukan' else ('out' if t.kind == 'pengeluaran' else 'net')) }}</td>
+                <td class="right mono col-amount {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
+                  {% if t.kind == 'pemasukan' %}+{% elif t.kind == 'pengeluaran' %}-{% endif %}{{ t.jumlah_cents|rupiah }}
+                </td>
+                <td class="right col-actions">
+                  <form method="post" action="/transaksi/{{ t.id }}/delete" class="form">
+                    {{ ref_field('tx_delete_' ~ t.id) }}
+                    <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus transaksi" title="Hapus" onclick="return confirm('Yakin hapus transaksi ini? Saldo akun akan dikembalikan.')">{{ ico('trash') }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty('Tidak ada transaksi', 'Belum ada transaksi yang sesuai filter atau catatan keuangan masih kosong.') }}
+    {% endif %}
+  </article>
+</section>
+
+{% endblock %}

@@ -1,0 +1,424 @@
+use axum::body::Body;
+use axum::extract::{Form, FromRequest};
+use axum::http::{header::CONTENT_TYPE, Request};
+use kocek::routes::{
+    accounts::{AdjustForm, CreateForm as AccountCreateForm},
+    loans::{LoanForm, PayForm},
+    receivables::{BayarForm, PiutangForm},
+    recurring::{next_due_after, RecurringForm},
+    transactions::CreateTxForm,
+};
+use kocek::services::debt::status_from_paid;
+use kocek::services::ledger::{de_cents, de_opt_i64};
+use kocek::state::{load_templates, AppState};
+use kocek::time::{add_months_clamped, bulan_label, current_month_wib, parse_ymd, today_wib, valid_month};
+use kocek::views::{render, rupiah, rupiah_int, rupiah_short};
+use serde::Deserialize;
+use std::sync::Arc;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+#[test]
+fn wib_dates_are_well_formed() {
+    let t = today_wib();
+    assert_eq!(t.len(), 10, "{}", t);
+    assert!(parse_ymd(&t).is_some(), "{}", t);
+    let m = current_month_wib();
+    assert!(valid_month(&m), "{}", m);
+    assert_eq!(&m[0..7], &t[0..7]);
+}
+
+#[test]
+fn add_months_clamps_end_of_month() {
+    assert_eq!(add_months_clamped("2026-01-31", 1), "2026-02-28");
+    assert_eq!(add_months_clamped("2028-01-31", 1), "2028-02-29");
+    assert_eq!(add_months_clamped("2026-12-15", 2), "2027-02-15");
+    assert_eq!(add_months_clamped("2026-03-31", 1), "2026-04-30");
+}
+
+#[test]
+fn month_validation() {
+    assert!(valid_month("2026-01"));
+    assert!(valid_month("2026-12"));
+    assert!(!valid_month("2026-13"));
+    assert!(!valid_month("2026-1"));
+    assert!(!valid_month("2026/01"));
+    assert_eq!(bulan_label("2026-08"), "Agu");
+    assert_eq!(bulan_label("2026-01"), "Jan");
+}
+
+#[test]
+fn rupiah_formatting() {
+    assert_eq!(rupiah(150_000_000), "Rp 1.500.000");
+    assert_eq!(rupiah(0), "Rp 0");
+    assert_eq!(rupiah(-2_500_000), "-Rp 25.000");
+    assert!(rupiah(i64::MIN).starts_with("-Rp "));
+    assert_eq!(rupiah_short(150_000_000), "1.5jt");
+    assert_eq!(rupiah_short(199_999_900), "2jt");
+    assert_eq!(rupiah_short(200_000), "2rb");
+    assert_eq!(rupiah_short(0), "0");
+}
+
+#[tokio::test]
+async fn schema_enforces_tenant_uniqueness_and_foreign_keys() {
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::raw_sql(include_str!("../schema.sql")).execute(&pool).await.unwrap();
+
+    sqlx::query("INSERT INTO users (email, password_hash, created_at) VALUES ('a@b.c','x','now')")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO accounts (user_id, nama, created_at, updated_at) VALUES (1,'Kas','now','now')")
+        .execute(&pool).await.unwrap();
+
+    let dup = sqlx::query("INSERT INTO accounts (user_id, nama, created_at, updated_at) VALUES (1,'Kas','now','now')")
+        .execute(&pool).await;
+    assert!(dup.is_err(), "duplicate (user_id,nama) harus ditolak");
+
+    let orphan = sqlx::query("INSERT INTO transactions (user_id, kind, tanggal, jumlah_cents, akun_id, created_at) VALUES (1,'pemasukan','2026-01-01',100,999,'now')")
+        .execute(&pool).await;
+    assert!(orphan.is_err(), "akun_id harus terikat FK");
+}
+
+#[test]
+fn rupiah_int_has_no_decimal_drift() {
+    assert_eq!(rupiah_int(350_000_000), 3_500_000);
+    assert_eq!(rupiah_int(0), 0);
+    assert_eq!(rupiah_int(-250_000), -2_500);
+}
+
+#[test]
+fn status_and_recurring_dates_work() {
+    assert_eq!(status_from_paid(0, 100_000), ("BELUM", false));
+    assert_eq!(status_from_paid(50_000, 100_000), ("SEBAGIAN", false));
+    assert_eq!(status_from_paid(100_000, 100_000), ("LUNAS", true));
+    assert_eq!(next_due_after("2026-01-31", "bulanan"), "2026-02-28");
+    assert_eq!(next_due_after("2026-11-22", "mingguan"), "2026-11-29");
+    assert_eq!(next_due_after("2026-02-28", "tahunan"), "2027-02-28");
+}
+
+#[derive(Deserialize)]
+struct SampleOpt {
+    #[serde(default, deserialize_with = "de_opt_i64")]
+    id: Option<i64>,
+    #[serde(default, deserialize_with = "de_cents")]
+    amount: i64,
+}
+
+async fn parse_form<T: serde::de::DeserializeOwned>(body: &'static str) -> T {
+    let req = Request::builder()
+        .method("POST")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body))
+        .unwrap();
+    Form::<T>::from_request(req, &()).await.unwrap().0
+}
+
+#[tokio::test]
+async fn forms_accept_empty_optional_fields_and_formatted_amounts() {
+    let s: SampleOpt = parse_form("id=&amount=").await;
+    assert_eq!(s.id, None);
+    assert_eq!(s.amount, 0);
+
+    let acc: AccountCreateForm = parse_form("nama=BCA&saldo_cents=&ref_key=k1").await;
+    assert_eq!(acc.saldo_cents, 0);
+
+    let adj: AdjustForm = parse_form("jumlah_cents=-500000&tanggal=&catatan=").await;
+    assert_eq!(adj.jumlah_cents, -500_000);
+
+    let tx: CreateTxForm = parse_form(
+        "kind=pengeluaran&tanggal=2026-11-22&jumlah_cents=1500000&akun_id=1&akun_tujuan_id=&kategori_id=&catatan=Kopi",
+    ).await;
+    assert_eq!(tx.akun_tujuan_id, None);
+    assert_eq!(tx.kategori_id, None);
+    assert_eq!(tx.jumlah_cents, 1_500_000);
+
+    let loan: LoanForm = parse_form(
+        "kode=&nama=Laptop&pokok_cents=1200000000&tenor=12&tanggal_mulai=2026-11-22&akun_id=",
+    ).await;
+    assert_eq!(loan.akun_id, None);
+    assert_eq!(loan.tenor, 12);
+
+    let pay: PayForm = parse_form("jumlah_cents=100000000&akun_id=").await;
+    assert_eq!(pay.akun_id, None);
+
+    let piutang: PiutangForm = parse_form("nama=Budi&jumlah_cents=5000000&akun_id=").await;
+    assert_eq!(piutang.akun_id, None);
+
+    let bayar: BayarForm = parse_form("jumlah_cents=5000000&akun_id=").await;
+    assert_eq!(bayar.akun_id, None);
+
+    let rec: RecurringForm = parse_form(
+        "nama=Internet&kind=pengeluaran&jumlah=35000000&akun_id=1&kategori_id=&frekuensi=bulanan&next_due_date=2026-12-01",
+    ).await;
+    assert_eq!(rec.kategori_id, None);
+}
+
+async fn http_call(port: u16, method: &str, path: &str, cookie: Option<&str>, body: Option<&str>) -> (u16, String, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let payload = body.unwrap_or("");
+    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    if let Some(c) = cookie {
+        req.push_str(&format!("Cookie: {c}\r\n"));
+    }
+    if body.is_some() {
+        req.push_str("Content-Type: application/x-www-form-urlencoded\r\n");
+        req.push_str(&format!("Content-Length: {}\r\n", payload.len()));
+    }
+    req.push_str("\r\n");
+    req.push_str(payload);
+    stream.write_all(req.as_bytes()).await.unwrap();
+
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).await.unwrap();
+    let text = String::from_utf8_lossy(&raw).to_string();
+    let (head, resp_body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    let status = head.lines().next().and_then(|l| l.split_whitespace().nth(1)).and_then(|s| s.parse::<u16>().ok()).unwrap_or(0);
+    (status, head.to_string(), resp_body.to_string())
+}
+
+#[tokio::test]
+async fn end_to_end_flows_and_all_pages_render_200() {
+    let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+    sqlx::raw_sql(include_str!("../schema.sql")).execute(&pool).await.unwrap();
+    let templates = Arc::new(load_templates().unwrap());
+    let state = AppState { db: pool.clone(), templates };
+
+    let app = kocek::routes::router().with_state(state.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    // 1. Register user & grab session cookie
+    let (st, head, _) = http_call(
+        port, "POST", "/auth/register", None,
+        Some("email=test%40kocek.id&nama=Tester&password=password123"),
+    ).await;
+    assert_eq!(st, 303);
+    let cookie = head.lines()
+        .find(|l| l.to_ascii_lowercase().starts_with("set-cookie:"))
+        .and_then(|l| l.split(':').nth(1))
+        .and_then(|v| v.trim().split(';').next())
+        .unwrap()
+        .to_string();
+
+    // 2. Create two accounts (one with empty saldo_cents)
+    let (st, _, _) = http_call(port, "POST", "/akun", Some(&cookie), Some("nama=Kas&saldo_cents=")).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(port, "POST", "/akun", Some(&cookie), Some("nama=Bank&saldo_cents=50000000")).await;
+    assert_eq!(st, 303);
+
+    // 3. Record income, transfer, and check balances
+    let (st, _, _) = http_call(
+        port, "POST", "/transaksi", Some(&cookie),
+        Some("kind=pemasukan&tanggal=2026-11-22&jumlah_cents=10000000&akun_id=1&akun_tujuan_id=&kategori_id=&catatan=Bonus"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", "/transaksi", Some(&cookie),
+        Some("kind=transfer&tanggal=2026-11-22&jumlah_cents=2500000&akun_id=2&akun_tujuan_id=1&kategori_id=&catatan=Tarik"),
+    ).await;
+    assert_eq!(st, 303);
+
+    // 3b. Penyesuaian saldo wajib ikut arus kas, bukan hilang dari ringkasan.
+    let (st, _, _) = http_call(
+        port, "POST", "/transaksi", Some(&cookie),
+        Some("kind=penyesuaian&tanggal=2026-11-22&jumlah_cents=2500000&akun_id=1&akun_tujuan_id=&kategori_id=&catatan=Koreksi"),
+    ).await;
+    assert_eq!(st, 303);
+    let (_, _, dash) = http_call(port, "GET", "/?bulan=2026-11", Some(&cookie), None).await;
+    assert!(dash.contains("flow-adj"), "penyesuaian harus tampil di ringkasan dashboard");
+    assert!(dash.contains("bar-adj"), "penyesuaian harus tampil di grafik arus kas");
+
+    // 4. Create recurring schedule and run it once
+    let (st, _, _) = http_call(
+        port, "POST", "/recurring", Some(&cookie),
+        Some("nama=Listrik&kind=pengeluaran&jumlah_cents=15000000&akun_id=2&kategori_id=&frekuensi=bulanan&next_due_date=2026-11-22"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(port, "POST", "/recurring/1/run", Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+
+    // 5. Create piutang and pay it off -> must show LUNAS
+    let (st, _, _) = http_call(
+        port, "POST", "/piutang", Some(&cookie),
+        Some("nama=Rina&jumlah_cents=5000000&akun_id=1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", "/piutang/1/pay", Some(&cookie),
+        Some("jumlah_cents=5000000&akun_id=1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (_, _, piutang_html) = http_call(port, "GET", "/piutang", Some(&cookie), None).await;
+    assert!(piutang_html.contains("1 orang"), "piutang lunas counter must show 1 orang");
+
+    // 5b. Filter bulan cicilan hanya menampilkan angsuran dengan jatuh tempo di bulan itu.
+    let (st, _, _) = http_call(
+        port, "POST", "/cicilan/loan", Some(&cookie),
+        Some("nama=Laptop&kode=&pokok_cents=20000000&tenor=2&tanggal_mulai=2026-11-01&catatan=&akun_id=1&ref_key=test-loan-filter"),
+    ).await;
+    assert_eq!(st, 303);
+    let (code, _, des) = http_call(port, "GET", "/cicilan?bulan=2026-12", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(des.contains("Angsuran ke-1") && !des.contains("Angsuran ke-2"), "filter 2026-12 salah");
+    let (code, _, jan) = http_call(port, "GET", "/cicilan?bulan=2027-01", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(jan.contains("Angsuran ke-2") && !jan.contains("Angsuran ke-1"), "filter 2027-01 salah");
+
+    // 5c. Kartu pinjaman diurutkan dari jatuh tempo belum lunas terdekat, yang sudah lunas di bawah.
+    let (st, _, _) = http_call(
+        port, "POST", "/cicilan/loan", Some(&cookie),
+        Some("nama=LunasDuluan&kode=LUN-1&pokok_cents=10000000&tenor=1&tanggal_mulai=2026-10-01&akun_id=1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (lunas_inst_id,): (i64,) = sqlx::query_as(
+        "SELECT i.id FROM installments i JOIN loans l ON l.id = i.loan_id WHERE l.kode = 'LUN-1'",
+    ).fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/cicilan/{lunas_inst_id}/pay"), Some(&cookie),
+        Some("jumlah_cents=10000000&akun_id=1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", "/cicilan/loan", Some(&cookie),
+        Some("nama=MepetBanget&kode=MEP-1&pokok_cents=10000000&tenor=1&tanggal_mulai=2026-10-15&akun_id=1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (code, _, cicilan_all) = http_call(port, "GET", "/cicilan", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(cicilan_all.contains("Jadwal tagihan per bulan"), "kartu tagihan per bulan harus tampil");
+    assert!(cicilan_all.contains("/cicilan?bulan=2026-12"), "tautan filter bulan 2026-12 harus ada");
+    let pos_mepet = cicilan_all.find("MepetBanget").unwrap(); // jatuh tempo 2026-11-15
+    let pos_laptop = cicilan_all.find("Laptop").unwrap(); // jatuh tempo 2026-12-01
+    let pos_lunas = cicilan_all.find("LunasDuluan").unwrap(); // sudah lunas -> paling bawah
+    assert!(pos_mepet < pos_laptop && pos_laptop < pos_lunas, "urutan jatuh tempo cicilan salah");
+
+    // 6. All main routes render HTTP 200 cleanly
+    for route in ["/", "/akun", "/akun/1", "/transaksi", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
+        let (code, _, body) = http_call(port, "GET", route, Some(&cookie), None).await;
+        assert_eq!(code, 200, "route {route} failed with status {code}: {body}");
+        assert!(!body.contains("Terjadi kesalahan"), "route {route} returned error page");
+    }
+
+    // 7. Styled error response on invalid transaction
+    let (code, _, err_body) = http_call(
+        port, "POST", "/transaksi", Some(&cookie),
+        Some("kind=pengeluaran&tanggal=2026-11-22&jumlah_cents=0&akun_id=1"),
+    ).await;
+    assert_eq!(code, 400);
+    assert!(err_body.contains("/static/app.css"));
+    assert!(err_body.contains("Kembali"));
+
+    // 8. Second user registration must be blocked by default once a user exists
+    let (st, _, reg_body) = http_call(
+        port, "POST", "/auth/register", None,
+        Some("email=intruder%40kocek.id&nama=Intruder&password=password123"),
+    ).await;
+    assert_eq!(st, 200);
+    assert!(reg_body.contains("Pendaftaran akun baru ditutup"));
+
+    // 9. Check direct template render helper still works
+    let _ = render(&state, "login.html", serde_json::Map::new()).unwrap();
+
+    // 10. Regression checks for audit fixes
+    // 10a. Security headers present on HTML responses
+    let (code, head, dash_body) = http_call(port, "GET", "/", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(dash_body.contains("/static/app.css?v="), "app.css harus punya query versi cache-busting");
+    let head_lc = head.to_ascii_lowercase();
+    assert!(head_lc.contains("x-content-type-options: nosniff"));
+    assert!(head_lc.contains("x-frame-options: deny"));
+    assert!(head_lc.contains("cache-control: no-store"));
+
+    // 10b. Two account adjustments with empty ref_key must both succeed (no UNIQUE crash on "")
+    let (st, _, _) = http_call(port, "POST", "/akun/1/adjust", Some(&cookie), Some("jumlah_cents=10000&ref_key=")).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(port, "POST", "/akun/1/adjust", Some(&cookie), Some("jumlah_cents=20000&ref_key=")).await;
+    assert_eq!(st, 303);
+
+    // 10c. Deleting account referenced only by recurring returns clean 400 (not 500)
+    let (st, _, _) = http_call(port, "POST", "/akun", Some(&cookie), Some("nama=DompetRec&saldo_cents=0")).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", "/recurring", Some(&cookie),
+        Some("nama=Cloud&kind=pengeluaran&jumlah_cents=100000&akun_id=3&frekuensi=mingguan&next_due_date=2026-12-01"),
+    ).await;
+    assert_eq!(st, 303);
+    let (code, _, body) = http_call(port, "POST", "/akun/3/delete", Some(&cookie), Some("")).await;
+    assert_eq!(code, 400);
+    assert!(body.contains("jadwal berulang"));
+
+    // 10d. Invalid recurring frekuensi rejected cleanly
+    let (code, _, _) = http_call(
+        port, "POST", "/recurring", Some(&cookie),
+        Some("nama=Bad&kind=pengeluaran&jumlah_cents=10000&akun_id=1&frekuensi=harian&next_due_date=2026-12-01"),
+    ).await;
+    assert_eq!(code, 400);
+
+    // 10e. Non-transfer transaction ignores stray akun_tujuan_id + CSV neutralizes formulas
+    let (st, _, _) = http_call(
+        port, "POST", "/transaksi", Some(&cookie),
+        Some("kind=pengeluaran&tanggal=2026-11-22&jumlah_cents=100000&akun_id=1&akun_tujuan_id=2&catatan=%3DSUM(A1)"),
+    ).await;
+    assert_eq!(st, 303);
+    let stray: (Option<i64>,) = sqlx::query_as(
+        "SELECT akun_tujuan_id FROM transactions WHERE catatan = '=SUM(A1)' LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stray.0, None);
+    let (code, _, csv_body) = http_call(port, "GET", "/transaksi/export.csv", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(csv_body.contains("'=SUM(A1)"), "CSV formula must be neutralized: {csv_body}");
+    let (code, _, lap_csv) = http_call(port, "GET", "/laporan/export.csv?bulan=2026-11", Some(&cookie), None).await;
+    assert_eq!(code, 200);
+    assert!(lap_csv.contains("'=SUM(A1)"));
+
+    // 10f. Arbitrary ?notice= query text is not reflected; known code is mapped
+    let (_, _, spoof) = http_call(port, "GET", "/settings?notice=Akun+diblokir", Some(&cookie), None).await;
+    assert!(!spoof.contains("Akun diblokir"));
+    let (_, _, valid_notice) = http_call(port, "GET", "/settings?notice=saved", Some(&cookie), None).await;
+    assert!(valid_notice.contains("Pengaturan tersimpan."));
+
+    // 10g. Deleting a migrated loan (pokok_cents=0) must not alter account balances;
+    // deleting a Kocek-created loan reverses on its disbursed account (akun_id=2), not akun_id=1.
+    let (saldo1_before,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    let (saldo2_before,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=2")
+        .fetch_one(&pool).await.unwrap();
+    sqlx::query("INSERT INTO loans (id,user_id,kode,nama,pokok_cents,tenor,tanggal_mulai,created_at) VALUES (99,1,'MIG-1','Migrasi',0,1,'2026-10-01','2026-10-01T00:00:00Z')")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO installments (user_id,loan_id,no,jatuh_tempo,jumlah_cents,paid_cents) VALUES (1,99,1,'2026-11-01',50000000,0)")
+        .execute(&pool).await.unwrap();
+    let (st, _, _) = http_call(port, "POST", "/cicilan/99/delete", Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+    let (saldo1_after_mig,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(saldo1_after_mig, saldo1_before, "hapus pinjaman migrasi tidak boleh memotong saldo");
+
+    let (st, _, _) = http_call(
+        port, "POST", "/cicilan/loan", Some(&cookie),
+        Some("nama=HP&kode=HP-1&pokok_cents=30000000&tenor=2&tanggal_mulai=2026-11-01&akun_id=2"),
+    ).await;
+    assert_eq!(st, 303);
+    let (hp_id,): (i64,) = sqlx::query_as("SELECT id FROM loans WHERE kode='HP-1'")
+        .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(port, "POST", &format!("/cicilan/{hp_id}/delete"), Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+    let (saldo1_after,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    let (saldo2_after,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=2")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(saldo1_after, saldo1_before);
+    assert_eq!(saldo2_after, saldo2_before);
+
+    // 10h. Logout requires POST (GET rejected with 405), and POST invalidates session
+    let (code, _, _) = http_call(port, "GET", "/auth/logout", Some(&cookie), None).await;
+    assert_eq!(code, 405);
+    let (st, _, _) = http_call(port, "POST", "/auth/logout", Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(port, "GET", "/", Some(&cookie), None).await;
+    assert_eq!(st, 303, "session harus tidak valid setelah logout");
+}

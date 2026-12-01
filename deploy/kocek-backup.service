@@ -1,0 +1,6 @@
+[Unit]
+Description=Backup harian database SQLite Kocek
+
+[Service]
+Type=oneshot
+ExecStart=/home/admin/Dokumen/Kocek/deploy/backup-kocek.sh

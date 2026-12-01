@@ -1,0 +1,139 @@
+{# Makro UI bersama. Di-import lewat: {% from "_ui.html" import ico, empty, ... %} #}
+
+{% macro ico(name) -%}
+<svg class="ico" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro empty(title, hint) -%}
+<div class="empty">
+  <div class="empty-mark">{{ ico('inbox') }}</div>
+  <h3>{{ title }}</h3>
+  {% if hint %}<p>{{ hint }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro badge(text, tone='netral') -%}
+<span class="badge badge-{{ tone }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro kind_label(kind) -%}
+{%- if kind == 'pemasukan' -%}Pemasukan
+{%- elif kind == 'pengeluaran' -%}Pengeluaran
+{%- elif kind == 'transfer' -%}Transfer
+{%- elif kind == 'penyesuaian' -%}Penyesuaian
+{%- else -%}{{ kind }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Idempotency key: diisi UUID oleh /static/app.js; kosong jika tanpa JS agar tidak bentrok permanen. #}
+{% macro ref_field(scope='form') -%}
+<input type="hidden" name="ref_key" data-ref-key="{{ scope }}" value="">
+{%- endmacro %}
+
+{# Pilih akun dari daftar milik user. #}
+{% macro akun_field(id, daftar, required=false) -%}
+<div class="field">
+  <label for="{{ id }}">Akun{% if not required %} <span class="opt">opsional</span>{% endif %}</label>
+  <select id="{{ id }}" name="akun_id"{% if required %} required{% endif %}>
+    <option value="">{% if required %}Pilih akun{% else %}Otomatis (akun utama){% endif %}</option>
+    {% for a in daftar %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+  </select>
+  {% if daftar|length == 0 %}
+    <p class="hint">Belum ada akun. <a class="text-link" href="/akun">Buat akun dulu</a> agar saldo tercatat otomatis.</p>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{# ---- Grafik batang: pemasukan, pengeluaran, penyesuaian ---- #}
+{% macro bars(items) -%}
+{% set ns = namespace(m=0) %}
+{% for r in items %}
+  {% if (r.pemasukan_cents|int) > ns.m %}{% set ns.m = r.pemasukan_cents|int %}{% endif %}
+  {% if (r.pengeluaran_cents|int) > ns.m %}{% set ns.m = r.pengeluaran_cents|int %}{% endif %}
+  {% set adj = r.penyesuaian_cents|default(0)|int %}
+  {% set adj_abs = adj if adj >= 0 else -adj %}
+  {% if adj_abs > ns.m %}{% set ns.m = adj_abs %}{% endif %}
+{% endfor %}
+{% set maks = ns.m if ns.m > 0 else 1 %}
+<div class="chart chart-bars">
+  <div class="chart-guides" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <div class="bars-plot">
+  {% for r in items %}
+    {% set pin = ((r.pemasukan_cents|int) / maks * 100)|round(1) %}
+    {% set pout = ((r.pengeluaran_cents|int) / maks * 100)|round(1) %}
+    {% set adj = r.penyesuaian_cents|default(0)|int %}
+    {% set adj_abs = adj if adj >= 0 else -adj %}
+    {% set padj = (adj_abs / maks * 100)|round(1) %}
+    <div class="bar-group">
+      <div class="bar-pair">
+        <div class="bar bar-in" style="height:{{ pin }}%" role="img" aria-label="Pemasukan {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pemasukan_cents|rupiah }}"><span class="bar-tip">{{ r.pemasukan_cents|rupiah_short }}</span></div>
+        <div class="bar bar-out" style="height:{{ pout }}%" role="img" aria-label="Pengeluaran {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pengeluaran_cents|rupiah }}"><span class="bar-tip">{{ r.pengeluaran_cents|rupiah_short }}</span></div>
+        <div class="bar bar-adj" style="height:{{ padj|round(1) }}%" role="img" aria-label="Penyesuaian {{ r.label|default(r.bulan|bulan_label) }}: {{ r.penyesuaian_cents|default(0)|rupiah }}"><span class="bar-tip">{{ r.penyesuaian_cents|default(0)|rupiah_short }}</span></div>
+      </div>
+      <span class="bar-caption">{{ r.label|default(r.bulan|bulan_label) }}</span>
+    </div>
+  {% endfor %}
+  </div>
+</div>
+<ul class="legend" aria-label="Legenda grafik arus kas">
+  <li><span class="dot dot-in"></span>Pemasukan</li>
+  <li><span class="dot dot-out"></span>Pengeluaran</li>
+  <li><span class="dot dot-adj"></span>Penyesuaian</li>
+</ul>
+{%- endmacro %}
+
+{# ---- Donut SVG untuk komposisi kategori ---- #}
+{% macro donut(items) -%}
+{% set ns = namespace(t=0) %}
+{% for c in items %}{% set ns.t = ns.t + (c.jumlah_cents|int) %}{% endfor %}
+{% set total = ns.t %}
+<div class="donut-wrap">
+  <div class="donut-figure">
+    <svg class="donut" viewBox="0 0 100 100" role="img" aria-label="Komposisi pengeluaran per kategori">
+      <circle cx="50" cy="50" r="40" class="donut-track" pathLength="100"></circle>
+      {% if total > 0 %}
+        {% set acc = namespace(v=0) %}
+        {% for c in items %}
+          {% set pct = (c.jumlah_cents|int) / total * 100 %}
+          <circle cx="50" cy="50" r="40" class="donut-slice" pathLength="100"
+                  stroke="{{ c.warna|default('#c8f169') }}"
+                  stroke-dasharray="{{ pct|round(2) }} {{ 100 - (pct|round(2)) }}"
+                  stroke-dashoffset="{{ -(acc.v|round(2)) }}"><title>{{ c.nama }}: {{ c.jumlah_cents|rupiah }}</title></circle>
+          {% set acc.v = acc.v + pct %}
+        {% endfor %}
+      {% endif %}
+    </svg>
+    <div class="donut-center">
+      <span class="donut-total">{{ total|rupiah_short }}</span>
+      <span class="donut-label">total keluar</span>
+    </div>
+  </div>
+  <ul class="donut-legend">
+    {% for c in items %}
+      {% set pct = ((c.jumlah_cents|int) / total * 100)|round(1) if total > 0 else 0 %}
+      <li>
+        <span class="dot" style="background:{{ c.warna|default('#c8f169') }}"></span>
+        <span class="donut-name">{{ c.nama }}</span>
+        <span class="donut-val">{{ c.jumlah_cents|rupiah }} <em>{{ pct|int }}%</em></span>
+      </li>
+    {% else %}
+      <li class="muted">Belum ada pengeluaran di bulan ini.</li>
+    {% endfor %}
+  </ul>
+</div>
+{%- endmacro %}
+
+{# ---- Progress bar SVG untuk goals / budget ---- #}
+{% macro progress(nilai, maks, warna='#c8f169') -%}
+{% set n = nilai|int %}
+{% set m = maks|int %}
+{% set pct = ((n / m) * 100)|round(1) if m > 0 else 0 %}
+{% set clamp = pct if pct < 100 else 100 %}
+<div class="progress">
+  <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <rect x="0" y="0" width="100" height="8" rx="4" class="prog-track"></rect>
+    <rect x="0" y="0" width="{{ clamp }}" height="8" rx="4" fill="{{ warna }}"></rect>
+  </svg>
+  <span class="progress-num">{{ clamp|int }}%</span>
+</div>
+{%- endmacro %}

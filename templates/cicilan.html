@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% set active = 'cicilan' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, progress, akun_field %}
+{% block title %}Cicilan{% endblock %}
+{% block title_top %}Cicilan{% endblock %}
+{% block content %}
+
+{% set totals = namespace(pokok=0, sisa=0) %}
+{% for l in loans|default([]) %}
+  {% set totals.pokok = totals.pokok + (l.pokok_cents|int) %}
+  {% set totals.sisa = totals.sisa + (l.sisa_cents|int) %}
+{% endfor %}
+
+<header class="page-head">
+  <div>
+    <h1>Cicilan</h1>
+    <p class="lede">Pecah pinjaman ke jadwal bulanan dan catat setiap angsuran agar sisa utang tetap akurat.</p>
+  </div>
+  <div class="page-head-actions">
+    <form method="get" action="/cicilan" class="month-picker">
+      <label for="cicilan-bulan">Bulan jatuh tempo</label>
+      <input id="cicilan-bulan" name="bulan" type="month" value="{% if filter_bulan|default('all') != 'all' %}{{ filter_bulan }}{% endif %}" onchange="this.form.submit()">
+    </form>
+    {% if filter_bulan|default('all') != 'all' %}<a class="btn btn-ghost btn-sm" href="/cicilan">Semua</a>{% endif %}
+    <a class="btn btn-accent btn-sm" href="#form-cicilan">{{ ico('plus') }} Buat cicilan</a>
+  </div>
+</header>
+
+<section class="report-stats" aria-label="Ringkasan cicilan">
+  <div class="report-stat">
+    <span class="kicker">Tagihan {{ bulan_aktif.bulan|bulan_label }} {{ bulan_aktif.bulan[:4] }}</span>
+    <strong class="{% if (bulan_aktif.sisa_cents|default(0)) > 0 %}text-coral{% else %}text-lime{% endif %}">{{ bulan_aktif.sisa_cents|default(0)|rupiah }}</strong>
+    <p class="stat-note">{{ bulan_aktif.jumlah|default(0) }} angsuran{% if (bulan_aktif.terbayar_cents|default(0)) > 0 %} · terbayar {{ bulan_aktif.terbayar_cents|rupiah }}{% endif %}</p>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Sisa belum dibayar</span>
+    <strong class="text-coral">{{ totals.sisa|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Total pokok pinjaman</span>
+    <strong>{{ totals.pokok|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Jumlah pinjaman</span>
+    <strong>{{ loans|default([])|length }}</strong>
+  </div>
+</section>
+
+{% if bulanan is defined and bulanan|length > 0 %}
+<section class="card mt" aria-label="Jadwal tagihan per bulan">
+  <div class="card-head">
+    <h2>Jadwal tagihan per bulan</h2>
+    {% if filter_bulan|default('all') != 'all' %}
+      <a class="text-link" href="/cicilan">Tampilkan semua bulan</a>
+    {% else %}
+      <span class="count-pill">{{ bulanan|length }} bulan</span>
+    {% endif %}
+  </div>
+  <div class="month-due-grid">
+    {% for m in bulanan %}
+      {% set is_selected = filter_bulan|default('all') == m.bulan %}
+      <a class="month-due-card{% if is_selected %} is-active{% endif %}" href="{% if is_selected %}/cicilan{% else %}/cicilan?bulan={{ m.bulan }}{% endif %}">
+        <span class="month-due-label">{{ m.bulan|bulan_label }} {{ m.bulan[:4] }}</span>
+        <strong class="mono {% if (m.sisa_cents|int) > 0 %}text-coral{% else %}text-lime{% endif %}">{{ m.sisa_cents|rupiah }}</strong>
+        <span class="month-due-meta">{{ m.jumlah }} tagihan{% if (m.sisa_cents|int) == 0 %} · lunas{% endif %}</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="grid-12 mt-lg">
+  <article class="card span-4 form-sticky loan-create" id="form-cicilan">
+    <div class="card-head"><h2>Buat cicilan baru</h2></div>
+    <form method="post" action="/cicilan/loan" class="form">
+      {{ ref_field('loan_new') }}
+      <div class="field">
+        <label for="nama-pinjaman">Nama pinjaman</label>
+        <input id="nama-pinjaman" name="nama" type="text" maxlength="100" placeholder="Misal: Kredit motor" required>
+      </div>
+      <div class="field">
+        <label for="kode">Kode pinjaman <span class="opt">opsional</span></label>
+        <input id="kode" name="kode" type="text" maxlength="40" placeholder="Otomatis jika dikosongkan">
+      </div>
+      <div class="field">
+        <label for="pokok">Pokok pinjaman (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="pokok" type="text" inputmode="numeric" data-money="pokok-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="pokok-cents" name="pokok_cents"></div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="tenor">Tenor (bulan)</label>
+          <input id="tenor" name="tenor" type="number" min="1" max="600" step="1" value="12" required>
+        </div>
+        <div class="field">
+          <label for="tanggal_mulai">Tanggal mulai</label>
+          <input id="tanggal_mulai" name="tanggal_mulai" type="date" value="{{ today }}" required>
+        </div>
+      </div>
+      {{ akun_field('akun-pinjaman', akun|default([])) }}
+      <div class="field">
+        <label for="catatan-pinjaman">Catatan <span class="opt">opsional</span></label>
+        <input id="catatan-pinjaman" name="catatan" type="text" maxlength="200" placeholder="Misal: tenor 12 bulan">
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Buat jadwal cicilan</button>
+    </form>
+  </article>
+
+  <div class="span-8 stack loan-list">
+    {% for l in loans|default([]) %}
+      {% set terbayar = l.terbayar_cents|default(0)|int %}
+      {% set ns = namespace(total=0, lunas=0, next=false) %}
+      {% for i in installments|default([]) if i.loan_id == l.id %}
+        {% set ns.total = ns.total + 1 %}
+        {% if i.lunas %}{% set ns.lunas = ns.lunas + 1 %}
+        {% elif not ns.next %}{% set ns.next = i %}{% endif %}
+      {% endfor %}
+      <article class="card loan-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ l.nama }}</h2>
+            <span class="kicker mono">{{ l.kode }}</span>
+          </div>
+          <form method="post" action="/cicilan/{{ l.id }}/delete" class="form">
+            {{ ref_field('loan_delete_' ~ l.id) }}
+            <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus pinjaman" title="Hapus pinjaman" onclick="return confirm('Yakin hapus pinjaman ini? Saldo akun terkait akan disesuaikan kembali.')">{{ ico('trash') }}</button>
+          </form>
+        </div>
+
+        <div class="loan-meta">
+          <span>Pokok <strong>{{ l.pokok_cents|rupiah }}</strong></span>
+          <span>Tenor <strong>{{ l.tenor }} bulan</strong></span>
+          <span>Terbayar <strong class="text-lime">{{ terbayar|rupiah }}</strong></span>
+          <span>Sisa <strong class="text-coral">{{ l.sisa_cents|rupiah }}</strong></span>
+        </div>
+
+        {% if ns.next %}
+          {% set i = ns.next %}
+          {% set sisa_angsuran = (i.jumlah_cents|int) - (i.paid_cents|int) %}
+          <div class="loan-next" id="bayar-next-{{ l.id }}">
+            <div class="loan-next-top">
+              {{ badge('Angsuran berikutnya', 'warn') }}
+              {% if (i.paid_cents|int) > 0 %}{{ badge('Sebagian', 'warn') }}{% else %}{{ badge('Belum bayar', 'out') }}{% endif %}
+            </div>
+            <div class="loan-next-main">
+              <div>
+                <strong>Angsuran ke-{{ i.no }}</strong>
+                <span class="loan-next-due{% if i.jatuh_tempo < today %} is-late{% endif %}">{{ ico('calendar') }} Jatuh tempo {{ i.jatuh_tempo }}{% if i.jatuh_tempo < today %} · terlambat{% endif %}</span>
+              </div>
+              <span class="loan-next-amount mono">{{ sisa_angsuran|rupiah }}</span>
+            </div>
+            <form method="post" action="/cicilan/{{ i.id }}/pay" class="form form-inline loan-next-form">
+              {{ ref_field('installment_pay_' ~ i.id) }}
+              <div class="field-row">
+                <div class="field">
+                  <label for="bayar-{{ i.id }}">Jumlah dibayar (rupiah)</label>
+                  <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" value="{{ sisa_angsuran|rupiah_int }}" autocomplete="off" required>
+                  <input type="hidden" id="bayar-cents-{{ i.id }}" name="jumlah_cents" value="{{ sisa_angsuran }}"></div>
+                </div>
+                <div class="field">
+                  <label for="bayar-tgl-{{ i.id }}">Tanggal bayar</label>
+                  <input id="bayar-tgl-{{ i.id }}" name="tanggal" type="date" value="{{ today }}">
+                </div>
+              </div>
+              {{ akun_field('bayar-akun-' ~ i.id, akun|default([])) }}
+              <div class="field">
+                <label for="bayar-note-{{ i.id }}">Catatan <span class="opt">opsional</span></label>
+                <input id="bayar-note-{{ i.id }}" name="catatan" type="text" maxlength="160" placeholder="Misal: transfer BCA">
+              </div>
+              <button class="btn btn-sm btn-accent" type="submit">Catat pembayaran</button>
+            </form>
+          </div>
+        {% elif ns.total > 0 %}
+          <p class="loan-done">{{ ico('check') }} Semua {{ ns.total }} angsuran sudah lunas.</p>
+        {% endif %}
+
+        {% if ns.total > 0 %}
+          <details class="disclose inst-list">
+            <summary>{{ ico('receipt') }} Lihat semua {{ ns.total }} angsuran <span class="inst-list-count">{{ ns.lunas }}/{{ ns.total }} lunas</span></summary>
+            <ul class="installments">
+              {% for i in installments|default([]) if i.loan_id == l.id %}
+                {% set is_next = ns.next and i.id == ns.next.id %}
+                <li class="installment{% if is_next %} is-next{% endif %}">
+                  <span class="inst-no">{{ i.no }}</span>
+                  <span class="inst-main">
+                    <strong>Angsuran ke-{{ i.no }}</strong>
+                    <small class="mono">Jatuh tempo {{ i.jatuh_tempo }}</small>
+                  </span>
+                  <span class="inst-amount mono">{{ i.jumlah_cents|rupiah }}</span>
+                  <span class="inst-status">
+                    {% if i.lunas %}{{ badge('Lunas', 'in') }}
+                    {% elif (i.paid_cents|int) > 0 %}{{ badge('Sebagian', 'warn') }}
+                    {% else %}{{ badge('Belum bayar', 'out') }}{% endif %}
+                  </span>
+                  {% if is_next %}
+                    <a class="inst-jump" href="#bayar-next-{{ l.id }}">Bayar di atas</a>
+                  {% elif not i.lunas %}
+                    <details class="disclose inst-pay">
+                      <summary>{{ ico('check') }} Bayar angsuran</summary>
+                      <form method="post" action="/cicilan/{{ i.id }}/pay" class="form form-inline">
+                        {{ ref_field('installment_pay_' ~ i.id) }}
+                        <div class="field-row">
+                          <div class="field">
+                            <label for="bayar-{{ i.id }}">Jumlah dibayar (rupiah)</label>
+                            <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" value="{{ ((i.jumlah_cents|int) - (i.paid_cents|int))|rupiah_int }}" autocomplete="off" required>
+                            <input type="hidden" id="bayar-cents-{{ i.id }}" name="jumlah_cents" value="{{ (i.jumlah_cents|int) - (i.paid_cents|int) }}"></div>
+                          </div>
+                          <div class="field">
+                            <label for="bayar-tgl-{{ i.id }}">Tanggal bayar</label>
+                            <input id="bayar-tgl-{{ i.id }}" name="tanggal" type="date" value="{{ today }}">
+                          </div>
+                        </div>
+                        {{ akun_field('bayar-akun-' ~ i.id, akun|default([])) }}
+                        <div class="field">
+                          <label for="bayar-note-{{ i.id }}">Catatan <span class="opt">opsional</span></label>
+                          <input id="bayar-note-{{ i.id }}" name="catatan" type="text" maxlength="160" placeholder="Misal: transfer BCA">
+                        </div>
+                        <button class="btn btn-sm btn-accent" type="submit">Catat pembayaran</button>
+                      </form>
+                    </details>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% else %}
+          <p class="muted pad">{% if filter_bulan|default('all') != 'all' %}Tidak ada angsuran jatuh tempo di bulan ini.{% else %}Belum ada jadwal angsuran.{% endif %}</p>
+        {% endif %}
+      </article>
+    {% else %}
+      {% if filter_bulan|default('all') != 'all' %}
+        <div class="card">{{ empty('Tidak ada angsuran di bulan ini', 'Pilih bulan lain atau klik “Semua” untuk melihat semua cicilan.') }}</div>
+      {% else %}
+        <div class="card">{{ empty('Belum ada cicilan', 'Isi form “Buat cicilan baru” untuk menyusun jadwal angsuran.') }}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

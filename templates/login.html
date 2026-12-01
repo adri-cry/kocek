@@ -1,0 +1,68 @@
+{% from "_ui.html" import ico, ref_field %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d100f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kocek">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <title>Masuk · Kocek</title>
+  <link rel="stylesheet" href="/static/app.css?v={{ static_v }}">
+  <script src="/static/app.js?v={{ static_v }}" defer></script>
+</head>
+<body class="auth-body">
+  {% include "icons.html" %}
+  <main class="auth">
+    <section class="auth-art" aria-hidden="true">
+      <a class="brand" href="/">
+        <span class="brand-text">ko<span>cek</span><small>catatan keuangan</small></span>
+      </a>
+      <div class="auth-quote">
+        <p class="kicker">Pencatatan keuangan harian</p>
+        <h1>Catatan uang yang <em>jelas</em> dan tertata.</h1>
+        <p class="auth-sub">Kelola pemasukan, pengeluaran, transfer antar akun, cicilan, piutang, dan anggaran bulanan dalam satu tempat.</p>
+        <ul class="auth-points">
+          <li>{{ ico('check') }} Saldo akun terhitung otomatis setiap transaksi dicatat</li>
+          <li>{{ ico('check') }} Jadwal angsuran, piutang, dan transaksi berulang terpantau</li>
+          <li>{{ ico('check') }} Laporan arus kas bulanan dan ekspor CSV tersedia</li>
+        </ul>
+      </div>
+      <p class="kicker">Kocek · Zona waktu WIB (Asia/Jakarta)</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-form-wrap">
+        <h2 class="auth-title">Masuk</h2>
+        <p class="auth-lede">Masuk untuk melanjutkan catatan keuanganmu.</p>
+
+        {% if error is defined and error %}
+          <div class="alert alert-error" role="alert">{{ ico('alert') }} <span>{{ error }}</span></div>
+        {% endif %}
+
+        <form method="post" action="/auth/login" class="form form-auth">
+          {{ ref_field('login') }}
+          <div class="field">
+            <label for="email">Email atau username</label>
+            <div class="input-wrap">{{ ico('user') }}<input id="email" name="email" type="text" autocomplete="username" inputmode="text" placeholder="Masukkan email atau username" required></div>
+          </div>
+          <div class="field">
+            <label for="password">Kata sandi</label>
+            <div class="input-wrap">{{ ico('lock') }}<input id="password" name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required></div>
+          </div>
+          <button class="btn btn-accent btn-block" type="submit">Masuk</button>
+        </form>
+
+        {% if registration_open|default(true) %}
+          <p class="auth-switch">Belum punya akun? <a href="/auth/register">Daftar sekarang</a></p>
+        {% endif %}
+        <p class="auth-footnote">Kocek · Catatan keuangan pribadi</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

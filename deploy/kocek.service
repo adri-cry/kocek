@@ -1,0 +1,18 @@
+[Unit]
+Description=Kocek, Aplikasi Catatan Keuangan (Rust + SQLite)
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/admin/Dokumen/Kocek
+ExecStart=/home/admin/Dokumen/Kocek/target/release/kocek
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=KOCEK_DB=/home/admin/Dokumen/Kocek/kocek.db
+Environment=RUST_LOG=kocek=info
+UMask=0077
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

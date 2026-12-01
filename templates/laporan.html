@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set active = 'laporan' %}
+{% from "_ui.html" import ico, empty, bars, donut %}
+{% block title %}Laporan{% endblock %}
+{% block title_top %}Laporan{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Laporan {{ bulan|bulan_label }} {{ tahun }}</h1>
+    <p class="lede">Ringkasan arus kas bulanan dan porsi pengeluaran per kategori.</p>
+  </div>
+  <div class="page-head-actions">
+    <form method="get" action="/laporan" class="month-picker">
+      <label for="laporan-bulan">Bulan</label>
+      <input id="laporan-bulan" name="bulan" type="month" value="{{ bulan }}" onchange="this.form.submit()">
+    </form>
+    <a class="btn btn-ghost" href="/laporan/export.csv?bulan={{ bulan }}">{{ ico('download') }} Ekspor CSV</a>
+  </div>
+</header>
+
+<section class="report-stats" aria-label="Ringkasan periode">
+  <div class="report-stat">
+    <span class="kicker">Pemasukan</span>
+    <strong class="text-lime">{{ ringkasan.pemasukan_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Pengeluaran</span>
+    <strong class="text-coral">{{ ringkasan.pengeluaran_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="report-stat">
+    <span class="kicker">Penyesuaian</span>
+    <strong class="{% if (ringkasan.penyesuaian_cents|default(0)) < 0 %}text-coral{% elif (ringkasan.penyesuaian_cents|default(0)) > 0 %}text-lime{% endif %}">{{ ringkasan.penyesuaian_cents|default(0)|rupiah }}</strong>
+  </div>
+  <div class="report-stat report-stat-net">
+    <span class="kicker">Selisih bersih</span>
+    <strong class="{% if (ringkasan.net_cents|default(0)) < 0 %}text-coral{% else %}text-lime{% endif %}">{{ ringkasan.net_cents|default(0)|rupiah }}</strong>
+  </div>
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-7">
+    <div class="card-head"><h2>Arus kas 6 bulan</h2></div>
+    {{ bars(bulanan|default([])) }}
+  </article>
+  <article class="card span-5">
+    <div class="card-head"><h2>Porsi per kategori</h2></div>
+    {{ donut(kategori|default([])) }}
+  </article>
+</section>
+
+<section class="card mt-lg">
+  <div class="card-head"><h2>Rincian pengeluaran</h2></div>
+  {% if kategori is defined and kategori|length > 0 %}
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>Kategori</th><th class="right">Jumlah</th><th class="right">Porsi</th></tr></thead>
+        <tbody>
+          {% set tot = namespace(v=0) %}
+          {% for k in kategori %}{% set tot.v = tot.v + (k.jumlah_cents|int) %}{% endfor %}
+          {% for k in kategori %}
+            {% set pct = ((k.jumlah_cents|int) / tot.v * 100)|round(1) if tot.v > 0 else 0 %}
+            <tr>
+              <td><span class="dot" style="background:{{ k.warna|default('#c8f169') }};margin-right:6px"></span><strong>{{ k.nama }}</strong></td>
+              <td class="right mono">{{ k.jumlah_cents|rupiah }}</td>
+              <td class="right mono muted">{{ pct }}%</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty('Belum ada pengeluaran', 'Data kategori muncul setelah ada transaksi pengeluaran pada bulan yang dipilih.') }}
+  {% endif %}
+</section>
+
+{% endblock %}

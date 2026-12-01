@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% set active = 'akun' %}
+{% from "_ui.html" import ico, empty, ref_field, badge, kind_label %}
+{% block title %}Akun & Saldo{% endblock %}
+{% block title_top %}Akun & Saldo{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Akun & Saldo</h1>
+    <p class="lede">Kelola rekening bank, dompet digital, dan kas tunai. Total saldo: <strong class="mono">{{ total_saldo_cents|default(0)|rupiah }}</strong></p>
+  </div>
+</header>
+
+<section class="account-grid" aria-label="Daftar akun">
+  {% for a in akun|default([]) %}
+    <article class="card account-card{% if selected_akun and selected_akun.id == a.id %} is-selected{% endif %}">
+      <div class="account-top">
+        <span class="account-glyph">{{ ico('wallet') }}</span>
+        <a class="text-link" href="/akun/{{ a.id }}">Lihat mutasi</a>
+      </div>
+      <h2>{{ a.nama }}</h2>
+      <p class="account-saldo">{{ a.saldo_cents|rupiah }}</p>
+      <div class="account-actions">
+        <details class="disclose">
+          <summary>{{ ico('plus') }} Sesuaikan saldo</summary>
+          <form method="post" action="/akun/{{ a.id }}/adjust" class="form form-inline">
+            {{ ref_field('akun_adjust_' ~ a.id) }}
+            <div class="field">
+              <label for="adj-{{ a.id }}">Selisih (rupiah, boleh negatif)</label>
+              <div class="input-prefix"><span>Rp</span><input id="adj-{{ a.id }}" type="text" inputmode="text" data-money="adj-cents-{{ a.id }}" placeholder="0" autocomplete="off" required>
+              <input type="hidden" id="adj-cents-{{ a.id }}" name="jumlah_cents"></div>
+            </div>
+            <div class="field">
+              <label for="adj-tgl-{{ a.id }}">Tanggal <span class="opt">opsional</span></label>
+              <input id="adj-tgl-{{ a.id }}" name="tanggal" type="date" value="{{ today }}">
+            </div>
+            <div class="field">
+              <label for="adj-note-{{ a.id }}">Catatan <span class="opt">opsional</span></label>
+              <input id="adj-note-{{ a.id }}" name="catatan" type="text" maxlength="160" placeholder="Misal: bunga bank">
+            </div>
+            <button class="btn btn-sm btn-accent" type="submit">Simpan penyesuaian</button>
+          </form>
+        </details>
+        <form method="post" action="/akun/{{ a.id }}/delete" class="form">
+          {{ ref_field('akun_delete_' ~ a.id) }}
+          <button class="btn btn-sm btn-danger-ghost" type="submit" onclick="return confirm('Yakin hapus akun ini?')">{{ ico('trash') }} Hapus</button>
+        </form>
+      </div>
+    </article>
+  {% else %}
+    <div class="card span-all">{{ empty('Belum ada akun', 'Buat akun pertama di bawah untuk mulai mencatat.') }}</div>
+  {% endfor %}
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Buat akun baru</h2></div>
+    <form method="post" action="/akun" class="form">
+      {{ ref_field('akun_new') }}
+      <div class="field">
+        <label for="nama-akun">Nama akun</label>
+        <input id="nama-akun" name="nama" type="text" maxlength="80" placeholder="Misal: BCA Utama" required>
+      </div>
+      <div class="field">
+        <label for="saldo-akun">Saldo awal (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="saldo-akun" type="text" inputmode="numeric" data-money="saldo-cents" placeholder="0" autocomplete="off">
+        <input type="hidden" id="saldo-cents" name="saldo_cents" value="0"></div>
+        <p class="hint">Kosongkan atau isi 0 jika mulai dari saldo kosong.</p>
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Tambah akun</button>
+    </form>
+  </article>
+
+  <article class="card span-8">
+    <div class="card-head">
+      <h2>Mutasi saldo{% if selected_akun %} · {{ selected_akun.nama }}{% endif %}</h2>
+      {% if selected_akun %}
+        <a class="btn btn-sm btn-ghost" href="/akun">Semua akun</a>
+      {% endif %}
+    </div>
+    {% if mutasi is defined and mutasi|length > 0 %}
+      <div class="table-scroll">
+        <table class="table table-responsive">
+          <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Akun</th><th>Jenis</th><th class="right">Jumlah</th></tr></thead>
+          <tbody>
+            {% for m in mutasi %}
+              <tr>
+                <td class="mono nowrap col-hide-mobile">{{ m.tanggal }}</td>
+                <td class="col-main">
+                  <strong>{{ m.catatan|default('Tanpa catatan') }}</strong>
+                  {% if m.nama_tujuan %}<span class="cell-sub">Transfer ke {{ m.nama_tujuan }}</span>{% endif %}
+                  <span class="cell-meta-mobile mono">{{ m.tanggal }} · {{ m.nama_akun|default('Tanpa akun') }} · {{ kind_label(m.kind) }}</span>
+                </td>
+                <td class="muted col-hide-mobile">{{ m.nama_akun|default('Tanpa akun') }}</td>
+                <td class="col-hide-mobile">{{ badge(kind_label(m.kind), 'in' if m.kind == 'pemasukan' else ('out' if m.kind == 'pengeluaran' else 'net')) }}</td>
+                <td class="right mono col-amount {% if m.kind == 'pemasukan' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) > 0) %}text-lime{% elif m.kind == 'pengeluaran' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) < 0) %}text-coral{% endif %}">
+                  {% if m.kind == 'pemasukan' %}+{% elif m.kind == 'pengeluaran' %}-{% endif %}{{ m.jumlah_cents|rupiah }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {{ empty('Belum ada mutasi', 'Mutasi muncul setelah ada transaksi atau penyesuaian saldo.') }}
+    {% endif %}
+  </article>
+</section>
+
+{% endblock %}

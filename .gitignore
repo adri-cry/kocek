@@ -1,0 +1,5 @@
+/target/
+kocek.db
+kocek.db-*
+.env
+backups/

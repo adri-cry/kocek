@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% set active = 'goals' %}
+{% from "_ui.html" import ico, empty, ref_field, progress %}
+{% block title %}Tujuan{% endblock %}
+{% block title_top %}Tujuan{% endblock %}
+{% block content %}
+
+{% set sum = namespace(target=0, collected=0) %}
+{% for g in goals|default([]) %}
+  {% set sum.target = sum.target + (g.target_cents|int) %}
+  {% set sum.collected = sum.collected + (g.terkumpul_cents|int) %}
+{% endfor %}
+
+<header class="page-head">
+  <div>
+    <h1>Tujuan tabungan</h1>
+    <p class="lede">Pecah target tabungan menjadi angka konkret dan catat setiap setoran dana.</p>
+  </div>
+</header>
+
+{% if notice is defined and notice %}
+  <div class="alert alert-ok" role="status">{{ ico('check') }} <span>{{ notice }}</span></div>
+{% endif %}
+
+<section class="goal-banner">
+  <div>
+    <span class="kicker">Total terkumpul</span>
+    <strong>{{ sum.collected|rupiah }}</strong>
+    <span class="goal-banner-sub">dari target {{ sum.target|rupiah }}</span>
+  </div>
+  {{ progress(sum.collected, sum.target, '#c8f169') }}
+</section>
+
+<section class="grid-12 mt-lg">
+  <article class="card span-4 form-sticky">
+    <div class="card-head"><h2>Buat tujuan baru</h2></div>
+    <form method="post" action="/goals" class="form">
+      {{ ref_field('goals_new') }}
+      <div class="field">
+        <label for="nama-goal">Nama tujuan</label>
+        <input id="nama-goal" name="nama" type="text" maxlength="100" placeholder="Misal: Dana darurat" required>
+      </div>
+      <div class="field">
+        <label for="target">Target (rupiah)</label>
+        <div class="input-prefix"><span>Rp</span><input id="target" type="text" inputmode="numeric" data-money="target-cents" placeholder="0" autocomplete="off" required>
+        <input type="hidden" id="target-cents" name="target_cents"></div>
+      </div>
+      <div class="field">
+        <label for="target_tanggal">Target tanggal <span class="opt">opsional</span></label>
+        <input id="target_tanggal" name="target_tanggal" type="date">
+      </div>
+      <div class="field">
+        <label for="catatan-goal">Catatan <span class="opt">opsional</span></label>
+        <input id="catatan-goal" name="catatan" type="text" maxlength="200" placeholder="Misal: sisihkan tiap gajian">
+      </div>
+      <button class="btn btn-accent btn-block" type="submit">{{ ico('plus') }} Buat tujuan</button>
+    </form>
+  </article>
+
+  <div class="span-8 stack">
+    {% for g in goals|default([]) %}
+      {% set pct = g.persen|default(((g.terkumpul_cents|int) / (g.target_cents|int) * 100)|round|int if (g.target_cents|int) > 0 else 0) %}
+      <article class="card goal-card">
+        <div class="card-head">
+          <div>
+            <h2>{{ g.nama }}</h2>
+            <span class="kicker mono">Target: {{ g.target_tanggal|default('fleksibel') }}</span>
+          </div>
+          <form method="post" action="/goals/{{ g.id }}/delete" class="form">
+            {{ ref_field('goals_delete_' ~ g.id) }}
+            <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus tujuan" title="Hapus tujuan" onclick="return confirm('Yakin hapus tujuan ini?')">{{ ico('trash') }}</button>
+          </form>
+        </div>
+        <div class="goal-numbers">
+          <strong>{{ g.terkumpul_cents|rupiah }}</strong>
+          <span>dari {{ g.target_cents|rupiah }}</span>
+          <span class="goal-pct">{{ pct }}%</span>
+        </div>
+        {{ progress(g.terkumpul_cents, g.target_cents, '#c8f169') }}
+        {% if g.catatan %}<p class="goal-note">{{ g.catatan }}</p>{% endif %}
+        <details class="disclose goal-topup">
+          <summary>{{ ico('plus') }} Tambah dana</summary>
+          <form method="post" action="/goals/{{ g.id }}/topup" class="form form-inline">
+            {{ ref_field('goals_topup_' ~ g.id) }}
+            <div class="field">
+              <label for="topup-{{ g.id }}">Jumlah (rupiah)</label>
+              <div class="input-prefix"><span>Rp</span><input id="topup-{{ g.id }}" type="text" inputmode="numeric" data-money="topup-cents-{{ g.id }}" placeholder="0" autocomplete="off" required>
+              <input type="hidden" id="topup-cents-{{ g.id }}" name="jumlah_cents"></div>
+            </div>
+            <div class="field">
+              <label for="topup-akun-{{ g.id }}">Potong dari akun <span class="opt">opsional</span></label>
+              <select id="topup-akun-{{ g.id }}" name="akun_id">
+                <option value="">Hanya catat progres (tidak potong akun)</option>
+                {% for a in akun|default([]) %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+              </select>
+            </div>
+            <button class="btn btn-sm btn-accent" type="submit">Masukkan dana</button>
+          </form>
+        </details>
+      </article>
+    {% else %}
+      <div class="card">{{ empty('Belum ada tujuan', 'Buat satu sasaran tabungan di sebelah kiri untuk mulai menabung.') }}</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}
