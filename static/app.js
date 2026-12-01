@@ -568,6 +568,27 @@ if ('serviceWorker' in navigator) {
       });
     });
 
+    /* Tahap 4: URL Webhook penuh & tombol Salin 1-klik di /inbox */
+    var whInput = document.getElementById('wh-full-url');
+    if (whInput && whInput.getAttribute('data-wh-token')) {
+      whInput.value = window.location.origin + '/api/webhook/ingest?token=' + whInput.getAttribute('data-wh-token');
+    }
+    document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (!target) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(target.value).then(function () {
+            showToast('URL Webhook disalin ke clipboard');
+          });
+        } else {
+          target.select();
+          document.execCommand('copy');
+          showToast('URL Webhook disalin');
+        }
+      });
+    });
+
     var aiPingBtn = document.getElementById('ai-ping-btn');
     var aiPingStatus = document.getElementById('ai-ping-status');
     if (aiPingBtn && aiPingStatus) {

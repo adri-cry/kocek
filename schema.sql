@@ -184,3 +184,19 @@ CREATE TABLE IF NOT EXISTS ai_messages (
     created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_ai_msg_user ON ai_messages(user_id, id);
+
+CREATE TABLE IF NOT EXISTS inbox_drafts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source          TEXT NOT NULL DEFAULT 'iPhone',
+    raw_text        TEXT NOT NULL,
+    kind            TEXT NOT NULL CHECK (kind IN ('pemasukan','pengeluaran','transfer')),
+    tanggal         TEXT NOT NULL,
+    jumlah_cents    INTEGER NOT NULL,
+    akun_id         INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    akun_tujuan_id  INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    kategori_id     INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    catatan         TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_inbox_user ON inbox_drafts(user_id, id DESC);

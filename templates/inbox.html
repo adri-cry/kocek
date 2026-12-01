@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% set active = 'inbox' %}
+{% from "_ui.html" import ico, empty, ref_field, badge %}
+{% block title %}Kotak Masuk{% endblock %}
+{% block title_top %}Kotak Masuk iPhone{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <div>
+    <h1>Kotak Masuk & Otomasi iPhone</h1>
+    <p class="lede">Tangkapan otomatis dari bukti bayar QRIS/m-Banking, email mutasi bank, atau Siri di iPhone masuk ke sini untuk dikonfirmasi 1-ketuk.</p>
+  </div>
+  {% if drafts is defined and drafts|length > 1 %}
+  <div class="page-head-actions">
+    <form method="post" action="/inbox/approve-all" class="form-inline-action">
+      {{ ref_field('inbox_approve_all') }}
+      <button type="submit" class="btn btn-accent" onclick="return confirm('Simpan seluruh draf valid ke buku kas sekaligus?')">{{ ico('check') }} Simpan semua ({{ drafts|length }})</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+
+{% if notice is defined and notice %}
+  <div class="alert alert-ok" role="status">{{ ico('check') }} <span>{{ notice }}</span></div>
+{% endif %}
+
+<section class="grid-12">
+  <div class="span-7 stack">
+    <article class="card">
+      <div class="card-head">
+        <h2>Draf menunggu konfirmasi</h2>
+        <span class="count-pill">{{ drafts|default([])|length }}</span>
+      </div>
+
+      {% if drafts is defined and drafts|length > 0 %}
+        <div class="inbox-list">
+          {% for d in drafts %}
+            <div class="inbox-card">
+              <div class="inbox-card-top">
+                <span class="badge badge-net">{{ ico('phone') }} {{ d.source }}</span>
+                <small class="mono muted">{{ d.created_at[:16]|replace('T', ' ') }} UTC</small>
+              </div>
+
+              <form method="post" action="/inbox/{{ d.id }}/approve" class="form mt">
+                {{ ref_field('inbox_ok_' ~ d.id) }}
+                <div class="field-row">
+                  <div class="field">
+                    <label for="ik-{{ d.id }}">Jenis</label>
+                    <select id="ik-{{ d.id }}" name="kind">
+                      <option value="pengeluaran"{% if d.kind == 'pengeluaran' %} selected{% endif %}>Pengeluaran</option>
+                      <option value="pemasukan"{% if d.kind == 'pemasukan' %} selected{% endif %}>Pemasukan</option>
+                      <option value="transfer"{% if d.kind == 'transfer' %} selected{% endif %}>Transfer</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ij-{{ d.id }}">Nominal</label>
+                    <div class="input-prefix">
+                      <span>Rp</span>
+                      <input id="ij-{{ d.id }}" type="text" inputmode="numeric" data-money="ijc-{{ d.id }}" value="{{ d.jumlah_cents|rupiah_int }}" autocomplete="off" required>
+                      <input type="hidden" id="ijc-{{ d.id }}" name="jumlah_cents" value="{{ d.jumlah_cents }}">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="ia-{{ d.id }}">Akun</label>
+                    <select id="ia-{{ d.id }}" name="akun_id" required>
+                      {% for a in akun|default([]) %}
+                        <option value="{{ a.id }}"{% if d.akun_id and d.akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ikat-{{ d.id }}">Kategori</label>
+                    <select id="ikat-{{ d.id }}" name="kategori_id">
+                      <option value="">Tanpa kategori</option>
+                      {% for k in kategori|default([]) %}
+                        <option value="{{ k.id }}"{% if d.kategori_id and d.kategori_id == k.id %} selected{% endif %}>{{ k.nama }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="inote-{{ d.id }}">Catatan / Merchant</label>
+                    <input id="inote-{{ d.id }}" name="catatan" type="text" maxlength="200" value="{{ d.catatan }}">
+                  </div>
+                  <div class="field">
+                    <label for="itgl-{{ d.id }}">Tanggal</label>
+                    <input id="itgl-{{ d.id }}" name="tanggal" type="date" value="{{ d.tanggal }}" required>
+                  </div>
+                </div>
+
+                <details class="disclose">
+                  <summary>Lihat teks tangkapan asli</summary>
+                  <pre class="raw-preview mono">{{ d.raw_text }}</pre>
+                </details>
+
+                <div class="inbox-card-actions">
+                  <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Simpan ke buku kas</button>
+                  <button type="submit" form="dismiss-{{ d.id }}" class="btn btn-sm btn-danger-ghost">{{ ico('trash') }} Abaikan</button>
+                </div>
+              </form>
+
+              <form id="dismiss-{{ d.id }}" method="post" action="/inbox/{{ d.id }}/dismiss" class="form-inline-action">
+                {{ ref_field('inbox_del_' ~ d.id) }}
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty('Kotak masuk bersih', 'Belum ada draf baru dari iPhone. Pasang pintasan Back Tap atau coba kotak simulasi di sebelah kanan.') }}
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="span-5 stack">
+    <article class="card">
+      <div class="card-head">
+        <h2>URL Webhook iPhone Anda</h2>
+        {{ badge('Aktif', 'in') }}
+      </div>
+      <p class="hint">Salin URL ini satu kali ke dalam aksi <strong>Get Contents of URL</strong> di aplikasi <strong>Shortcuts (Pintasan)</strong> iPhone Anda:</p>
+
+      <div class="copy-box mt">
+        <input type="text" id="wh-full-url" class="mono" readonly data-wh-token="{{ webhook_token }}" value="/api/webhook/ingest?token={{ webhook_token }}" aria-label="URL Webhook lengkap">
+        <button type="button" class="btn btn-sm btn-accent" data-copy-target="wh-full-url">{{ ico('copy') }} Salin</button>
+      </div>
+
+      <div class="stack-sm mt">
+        <details class="disclose" open>
+          <summary>{{ ico('phone') }} Resep 1 · Ketuk Belakang iPhone 2x (QRIS & m-Banking)</summary>
+          <ol class="guide-steps">
+            <li>Buka app <strong>Shortcuts (Pintasan)</strong> di iPhone → ketuk <strong>+</strong> buat pintasan baru bernama <code>Kocek Screenshot</code>.</li>
+            <li>Tambah aksi <strong>Take Screenshot</strong> (Ambil Jepretan Layar).</li>
+            <li>Tambah aksi <strong>Extract Text from Image</strong> (Ekstrak Teks dari Gambar) → pastikan inputnya <em>Screenshot</em>.</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong> (Ambil Isi URL) → tempel <strong>URL Webhook</strong> di atas → ubah Method ke <strong>POST</strong> → Request Body pilih <strong>Form</strong> → tambah field kunci <code>text</code> dengan isi variabel <em>Text from Image</em>.</li>
+            <li><em>(Opsional)</em> Tambah aksi <strong>Show Notification</strong> untuk menampilkan balasan dari Kocek.</li>
+            <li>Buka <strong>Settings iPhone → Accessibility → Touch → Back Tap → Double Tap</strong> → pilih <code>Kocek Screenshot</code>. Sekarang habis bayar QRIS tinggal ketuk punggung iPhone 2x!</li>
+          </ol>
+        </details>
+
+        <details class="disclose">
+          <summary>{{ ico('inbox') }} Resep 2 · Otomatis Penuh dari Email / SMS Bank</summary>
+          <ol class="guide-steps">
+            <li>Di app <strong>Shortcuts</strong>, buka tab bawah <strong>Automation</strong> → ketuk <strong>+</strong> → pilih <strong>Email</strong> (mis. pengirim mengandung <code>bca</code> / <code>mandiri</code> / <code>seabank</code>) atau <strong>Message</strong> → pilih <strong>Run Immediately</strong>.</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong> → tempel URL Webhook di atas → Method <strong>POST</strong> → Body <strong>Form</strong> → field <code>text</code> diisi <em>Shortcut Input (Content)</em> dan field <code>source</code> diisi <code>Email Bank</code>.</li>
+          </ol>
+        </details>
+
+        <details class="disclose">
+          <summary>{{ ico('mic') }} Resep 3 · "Hey Siri, Catat Kocek"</summary>
+          <ol class="guide-steps">
+            <li>Buat Shortcut bernama <code>Catat Kocek</code> → tambah aksi <strong>Dictate Text</strong> (Bahasa Indonesia).</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong> → tempel URL Webhook (tambahkan <code>&amp;auto_save=1</code> di ujung URL jika ingin langsung memotong saldo tanpa mampir ke Kotak Masuk) → Method <strong>POST</strong> → Form field <code>text</code> = <em>Dictated Text</em>.</li>
+          </ol>
+        </details>
+
+        <details class="disclose">
+          <summary>{{ ico('lock') }} Keamanan token webhook</summary>
+          <div class="form-inline">
+            <p class="hint">Jika URL pernah bocor, putar ulang token agar URL lama otomatis hangus.</p>
+            <form method="post" action="/inbox/rotate-token" class="mt">
+              {{ ref_field('wh_rotate') }}
+              <button type="submit" class="btn btn-sm btn-danger-ghost" onclick="return confirm('Buat token baru? URL lama di iPhone harus diperbarui.')">Putar ulang token</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h2>Uji simulasi tangkapan</h2></div>
+      <form method="post" action="/inbox/simulate" class="form">
+        {{ ref_field('inbox_sim') }}
+        <div class="field">
+          <label for="sim-text">Tempel contoh teks layar bukti BCA / QRIS / Siri</label>
+          <textarea id="sim-text" name="raw_text" rows="4" class="field-textarea mono" placeholder="Pembayaran QRIS Berhasil&#10;Merchant&#10;KOPI KENANGAN&#10;Total Bayar IDR 28.000,00&#10;Sumber Dana BCA 2" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-ghost btn-block">{{ ico('bolt') }} Uji kirim ke Kotak Masuk</button>
+      </form>
+    </article>
+  </div>
+</section>
+
+{% endblock %}

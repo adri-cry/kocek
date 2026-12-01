@@ -1,4 +1,4 @@
-const CACHE = 'kocek-static-v6';
+const CACHE = 'kocek-static-v7';
 const STATIC_ASSETS = [
   '/static/app.css',
   '/static/app.js',

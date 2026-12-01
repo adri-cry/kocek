@@ -49,6 +49,10 @@
         <p class="nav-group">Ikhtisar</p>
         {{ navitem('/', 'Beranda', 'home', 'dashboard') }}
         {{ navitem('/transaksi', 'Transaksi', 'receipt', 'transaksi') }}
+        <a href="/inbox" class="nav-link{% if active|default('') == 'inbox' %} is-active{% endif %}"{% if active|default('') == 'inbox' %} aria-current="page"{% endif %}>
+          {{ ico('inbox') }}<span>Kotak Masuk</span>
+          {% if inbox_count|default(0) > 0 %}<span class="nav-pill mono">{{ inbox_count }}</span>{% endif %}
+        </a>
         {{ navitem('/kalender', 'Kalender', 'calendar', 'kalender') }}
         {{ navitem('/akun', 'Akun & Saldo', 'wallet', 'akun') }}
         {{ navitem('/laporan', 'Laporan', 'chart', 'laporan') }}
@@ -83,6 +87,9 @@
           <span class="topbar-title">{% block title_top %}Kocek{% endblock %}</span>
         </div>
         <div class="topbar-right">
+          {% if inbox_count|default(0) > 0 %}
+            <a href="/inbox" class="month-chip inbox-chip" title="Draf menunggu konfirmasi">{{ ico('inbox') }} <span>{{ inbox_count }} draf</span></a>
+          {% endif %}
           <a href="/kalender?bulan={{ bulan }}" class="month-chip" title="Buka kalender keuangan">{{ ico('calendar') }} <span>{{ bulan|bulan_label }} {{ tahun }}</span></a>
           <button type="button" class="btn btn-sm btn-accent top-add" data-quick-open aria-label="Catat transaksi kilat">{{ ico('bolt') }} <span>Catat kilat</span> <kbd class="kbd-hint">N</kbd></button>
           <span class="avatar avatar-top" aria-hidden="true">{{ (user.nama|default('?'))|first|upper }}</span>

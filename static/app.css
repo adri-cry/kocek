@@ -1134,3 +1134,51 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   color: var(--text); font-size: 13.5px;
 }
 .ai-composer input:focus { border-color: var(--lime); outline: none; }
+
+/* ============================================================
+   TAHAP 4: KOTAK MASUK DRAF & OTOMASI IPHONE SHORTCUTS
+   ============================================================ */
+.nav-pill {
+  margin-left: auto; padding: 1px 7px; border-radius: 999px;
+  background: var(--lime); color: var(--bg);
+  font-size: 11px; font-weight: 700; line-height: 1.4;
+}
+.inbox-chip { border-color: var(--lime-border); background: var(--lime-soft); color: var(--lime); }
+
+.inbox-list { display: flex; flex-direction: column; gap: 14px; }
+.inbox-card {
+  position: relative; padding: 16px; border-radius: var(--r-md);
+  background: var(--surface-2); border: 1px solid var(--line-2);
+}
+.inbox-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.inbox-card-top .badge { gap: 5px; }
+.inbox-card-top .ico { width: 13px; height: 13px; }
+.inbox-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.raw-preview {
+  margin: 0; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--bg); border: 1px solid var(--line);
+  font-size: 11.5px; color: var(--text-2); white-space: pre-wrap; word-break: break-word;
+}
+
+.copy-box { display: flex; align-items: center; gap: 8px; }
+.copy-box input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 11px;
+  background: var(--bg-2); border: 1px solid var(--lime-border); border-radius: var(--r-md);
+  font-size: 12px; color: var(--lime);
+}
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.guide-steps {
+  margin: 12px 14px 14px 30px !important; padding: 0; list-style: decimal !important;
+  display: flex; flex-direction: column; gap: 7px;
+  font-size: 12.5px; color: var(--text-2); line-height: 1.5;
+}
+.guide-steps code {
+  padding: 1px 5px; border-radius: 4px;
+  background: var(--surface-3); font-family: var(--f-mono); font-size: 11.5px; color: var(--lime);
+}
+.field-textarea {
+  width: 100%; padding: 10px 12px; resize: vertical;
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-md);
+  color: var(--text); font-size: 12.5px; line-height: 1.45;
+}
+.field-textarea:focus { border-color: var(--lime); outline: none; }

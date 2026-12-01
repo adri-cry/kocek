@@ -32,6 +32,13 @@ pub async fn base_ctx(state: &AppState, user_id: i64) -> AppResult<Map<String, V
         "quick_default_akun_id".into(),
         json!(crate::services::ledger::default_account_id(&state.db, user_id).await?),
     );
+    let (inbox_count,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM inbox_drafts WHERE user_id = ?")
+            .bind(user_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap_or((0,));
+    ctx.insert("inbox_count".into(), json!(inbox_count));
     Ok(ctx)
 }
 

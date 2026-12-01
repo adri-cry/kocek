@@ -294,8 +294,8 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     let pos_lunas = cicilan_all.find("LunasDuluan").unwrap(); // sudah lunas -> paling bawah
     assert!(pos_mepet < pos_laptop && pos_laptop < pos_lunas, "urutan jatuh tempo cicilan salah");
 
-    // 6. All main routes render HTTP 200 cleanly (including /kategori, /kalender, /ai)
-    for route in ["/", "/akun", "/akun/1", "/ai", "/transaksi", "/kategori", "/kalender", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
+    // 6. All main routes render HTTP 200 cleanly (including /kategori, /kalender, /ai, /inbox)
+    for route in ["/", "/akun", "/akun/1", "/ai", "/inbox", "/transaksi", "/kategori", "/kalender", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
         let (code, _, body) = http_call(port, "GET", route, Some(&cookie), None).await;
         assert_eq!(code, 200, "route {route} failed with status {code}: {body}");
         assert!(!body.contains("Terjadi kesalahan"), "route {route} returned error page");
@@ -396,6 +396,42 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     let (code, _, ai_html) = http_call(port, "GET", "/ai", Some(&cookie), None).await;
     assert_eq!(code, 200);
     assert!(ai_html.contains("Konfirmasi simpan"), "draf transaksi harus tampil di percakapan AI");
+
+    // Stage 4: iPhone Webhook ingest (token auth, tanpa cookie) -> Kotak Masuk Draf -> Approve -> Cleanup
+    let (unauth_code, _, _) = http_call(port, "POST", "/api/webhook/ingest", None, Some("text=kopi+25rb")).await;
+    assert_eq!(unauth_code, 401);
+
+    let (wh_token,): (String,) = sqlx::query_as("SELECT nilai FROM settings WHERE user_id=1 AND kunci='webhook_token'")
+        .fetch_one(&pool).await.unwrap();
+    let (wh_code, _, wh_body) = http_call(
+        port, "POST", &format!("/api/webhook/ingest?token={wh_token}&source=Back+Tap"),
+        None,
+        Some("text=Pembayaran+QRIS%0AMerchant%0AINDOMARET%0ATotal+Bayar+IDR+42.500%2C00"),
+    ).await;
+    assert_eq!(wh_code, 200, "webhook failed: {wh_body}");
+    let wh_json: serde_json::Value = serde_json::from_str(&wh_body).unwrap();
+    assert_eq!(wh_json["mode"], "draft");
+
+    let (draft_id, draft_cents): (i64, i64) = sqlx::query_as("SELECT id, jumlah_cents FROM inbox_drafts WHERE user_id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(draft_cents, 4_250_000, "IDR 42.500,00 harus terbaca Rp 42.500 (4.250.000 cents)");
+
+    let (_, _, inbox_html) = http_call(port, "GET", "/inbox", Some(&cookie), None).await;
+    assert!(inbox_html.contains("QRIS · INDOMARET"));
+    assert!(inbox_html.contains("1 draf"));
+
+    let (s1_b4_inb,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/inbox/{draft_id}/approve"), Some(&cookie),
+        Some("kind=pengeluaran&tanggal=2026-12-01&jumlah_cents=4250000&akun_id=1&catatan=QRIS+INDOMARET&ref_key=inb-ok-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (s1_aft_inb,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1").fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_aft_inb, s1_b4_inb - 4_250_000);
+    let (inb_tx_id,): (i64,) = sqlx::query_as("SELECT id FROM transactions WHERE catatan='QRIS INDOMARET'")
+        .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(port, "POST", &format!("/transaksi/{inb_tx_id}/delete"), Some(&cookie), Some("ref_key=inb-cleanup-1")).await;
+    assert_eq!(st, 303);
 
     let (st, _, _) = http_call(
         port, "POST", "/settings/ai", Some(&cookie),
