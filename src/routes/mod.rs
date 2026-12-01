@@ -4,6 +4,7 @@ pub mod auth;
 pub mod budget;
 pub mod calendar;
 pub mod categories;
+pub mod couple;
 pub mod dashboard;
 pub mod goals;
 pub mod inbox;
@@ -47,6 +48,7 @@ pub fn router() -> Router<AppState> {
         .merge(dashboard::routes())
         .nest("/akun", accounts::routes())
         .nest("/ai", ai::routes())
+        .nest("/couple", couple::routes())
         .nest("/inbox", inbox::routes())
         .nest("/api/webhook", inbox::webhook_routes())
         .nest("/transaksi", transactions::routes())

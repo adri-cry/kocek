@@ -568,7 +568,14 @@ if ('serviceWorker' in navigator) {
       });
     });
 
-    /* Tahap 4: URL Webhook penuh & tombol Salin 1-klik di /inbox */
+    /* Tahap 4 & 5: URL Webhook, Link Undangan Couple, current-path switcher, & tombol Salin */
+    document.querySelectorAll('[data-current-path]').forEach(function (el) {
+      el.value = window.location.pathname + window.location.search;
+    });
+    var cpInv = document.getElementById('cp-invite-link');
+    if (cpInv && cpInv.getAttribute('data-invite-code')) {
+      cpInv.value = window.location.origin + '/auth/register?kode=' + cpInv.getAttribute('data-invite-code');
+    }
     var whInput = document.getElementById('wh-full-url');
     if (whInput && whInput.getAttribute('data-wh-token')) {
       whInput.value = window.location.origin + '/api/webhook/ingest?token=' + whInput.getAttribute('data-wh-token');
@@ -579,12 +586,12 @@ if ('serviceWorker' in navigator) {
         if (!target) return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(target.value).then(function () {
-            showToast('URL Webhook disalin ke clipboard');
+            showToast('Tautan berhasil disalin');
           });
         } else {
           target.select();
           document.execCommand('copy');
-          showToast('URL Webhook disalin');
+          showToast('Tautan berhasil disalin');
         }
       });
     });

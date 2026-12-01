@@ -23,13 +23,13 @@
         <span class="brand-text">ko<span>cek</span><small>catatan keuangan</small></span>
       </a>
       <div class="auth-quote">
-        <p class="kicker">Catatan keuangan pribadi</p>
-        <h1>Mulai pantau <em>arus kas</em> tanpa rumit.</h1>
-        <p class="auth-sub">Kategori bawaan disiapkan otomatis begitu akun dibuat sehingga kamu bisa langsung mencatat transaksi pertama.</p>
+        <p class="kicker">Pribadi & Mode Couple</p>
+        <h1>Kelola uang <em>sendiri</em> maupun bersama pasangan.</h1>
+        <p class="auth-sub">Dompet Pribadi tetap 100% privat di akun masing-masing, sementara Dompet Bersama dikelola berdua secara transparan.</p>
         <ul class="auth-points">
-          <li>{{ ico('check') }} Pisahkan saldo antar rekening, dompet digital, dan tunai</li>
-          <li>{{ ico('check') }} Batas anggaran bulanan per kategori pengeluaran</li>
-          <li>{{ ico('check') }} Pantau cicilan bulanan dan piutang agar tidak terlewat</li>
+          <li>{{ ico('check') }} Dompet pribadi terisolasi penuh dari pasangan</li>
+          <li>{{ ico('check') }} Pindah instan Pribadi ↔ Bersama dalam satu ketukan</li>
+          <li>{{ ico('check') }} Anggaran, tujuan, dan kalender bersama terpantau rapi</li>
         </ul>
       </div>
       <p class="kicker">Kocek · Zona waktu WIB (Asia/Jakarta)</p>
@@ -38,7 +38,17 @@
     <section class="auth-panel">
       <div class="auth-form-wrap">
         <h2 class="auth-title">Buat akun</h2>
-        <p class="auth-lede">Isi data berikut untuk mulai mencatat.</p>
+        <p class="auth-lede">
+          {% if invite_space_nama %}
+            Daftar akun baru untuk bergabung ke <strong>{{ invite_space_nama }}</strong>.
+          {% else %}
+            Isi data berikut untuk mulai mencatat.
+          {% endif %}
+        </p>
+
+        {% if invite_space_nama %}
+          <div class="alert alert-ok">{{ ico('users') }} <span>Undangan valid: <strong>{{ invite_space_nama }}</strong></span></div>
+        {% endif %}
 
         {% if error is defined and error %}
           <div class="alert alert-error" role="alert">{{ ico('alert') }} <span>{{ error }}</span></div>
@@ -47,19 +57,31 @@
         {% if registration_open|default(true) %}
         <form method="post" action="/auth/register" class="form form-auth">
           {{ ref_field('register') }}
+          {% if invite_kode %}
+            <input type="hidden" name="kode" value="{{ invite_kode }}">
+          {% endif %}
           <div class="field">
             <label for="email">Alamat email</label>
             <div class="input-wrap">{{ ico('user') }}<input id="email" name="email" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
           </div>
           <div class="field">
             <label for="nama">Nama tampilan</label>
-            <div class="input-wrap">{{ ico('user') }}<input id="nama" name="nama" type="text" autocomplete="name" placeholder="Nama kamu" maxlength="100" required></div>
+            <div class="input-wrap">{{ ico('user') }}<input id="nama" name="nama" type="text" autocomplete="name" placeholder="Nama panggilanmu" maxlength="100" required></div>
           </div>
           <div class="field">
             <label for="password">Kata sandi</label>
             <div class="input-wrap">{{ ico('lock') }}<input id="password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 8 karakter" minlength="8" required></div>
           </div>
-          <button class="btn btn-accent btn-block" type="submit">Buat akun</button>
+          <button class="btn btn-accent btn-block" type="submit">Buat akun{% if invite_space_nama %} & gabung{% endif %}</button>
+        </form>
+        {% else %}
+        <form method="get" action="/auth/register" class="form form-auth">
+          <div class="field">
+            <label for="kode-input">Kode undangan pasangan (6 digit)</label>
+            <input id="kode-input" name="kode" type="text" inputmode="numeric" maxlength="6" class="mono invite-input" placeholder="Misal: 842915" value="{{ invite_kode|default('') }}" required>
+            <p class="hint">Minta pasanganmu membuka menu <strong>Mode Couple</strong> di Kocek untuk mendapatkan kode 6 digit.</p>
+          </div>
+          <button class="btn btn-accent btn-block" type="submit">Verifikasi kode undangan</button>
         </form>
         {% endif %}
 

@@ -14,12 +14,33 @@ CREATE TABLE IF NOT EXISTS users (
     created_at     TEXT NOT NULL
 );
 
+-- Mode Couple: ruang keuangan bersama terisolasi penuh dari dompet pribadi masing-masing.
+CREATE TABLE IF NOT EXISTS couple_spaces (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    ledger_user_id  INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    nama            TEXT NOT NULL DEFAULT 'Dompet Bersama',
+    invite_code     TEXT UNIQUE,
+    invite_expires  TEXT,
+    created_by      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS couple_members (
+    space_id   INTEGER NOT NULL REFERENCES couple_spaces(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role       TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner','member')),
+    joined_at  TEXT NOT NULL,
+    PRIMARY KEY (space_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_couple_member_user ON couple_members(user_id);
+
 -- Session disimpan di DB supaya bisa di-revoke (perbaikan dari JWT stateless lama).
 CREATE TABLE IF NOT EXISTS sessions (
-    token       TEXT PRIMARY KEY,
-    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at  TEXT NOT NULL,
-    created_at  TEXT NOT NULL
+    token            TEXT PRIMARY KEY,
+    user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    active_space_id  INTEGER REFERENCES couple_spaces(id) ON DELETE SET NULL,
+    expires_at       TEXT NOT NULL,
+    created_at       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 

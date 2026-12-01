@@ -39,6 +39,67 @@ pub async fn base_ctx(state: &AppState, user_id: i64) -> AppResult<Map<String, V
             .await
             .unwrap_or((0,));
     ctx.insert("inbox_count".into(), json!(inbox_count));
+
+    // Cek apakah konteks aktif saat ini adalah Ruang Couple atau Dompet Pribadi yang punya Ruang Couple.
+    let active_couple: Option<(i64, String)> =
+        sqlx::query_as("SELECT id, nama FROM couple_spaces WHERE ledger_user_id = ?")
+            .bind(user_id)
+            .fetch_optional(&state.db)
+            .await?;
+    let couple_ctx = if let Some((space_id, space_nama)) = active_couple {
+        let members: Vec<(String,)> = sqlx::query_as(
+            "SELECT COALESCE(NULLIF(u.username, ''), u.email) \
+             FROM couple_members cm JOIN users u ON u.id = cm.user_id \
+             WHERE cm.space_id = ? ORDER BY cm.joined_at",
+        )
+        .bind(space_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+        let label = members
+            .into_iter()
+            .map(|(n,)| n)
+            .collect::<Vec<_>>()
+            .join(" & ");
+        ctx.insert(
+            "user".into(),
+            json!({ "id": user_id, "email": label, "nama": space_nama }),
+        );
+        json!({
+            "has_space": true,
+            "is_active": true,
+            "id": space_id,
+            "nama": space_nama,
+            "members_label": label,
+        })
+    } else {
+        let owned_space: Option<(i64, String)> = sqlx::query_as(
+            "SELECT cs.id, cs.nama FROM couple_members cm \
+             JOIN couple_spaces cs ON cs.id = cm.space_id \
+             WHERE cm.user_id = ? ORDER BY cs.id LIMIT 1",
+        )
+        .bind(user_id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some((space_id, space_nama)) = owned_space {
+            json!({
+                "has_space": true,
+                "is_active": false,
+                "id": space_id,
+                "nama": space_nama,
+                "members_label": "",
+            })
+        } else {
+            json!({
+                "has_space": false,
+                "is_active": false,
+                "id": null,
+                "nama": "",
+                "members_label": "",
+            })
+        }
+    };
+    ctx.insert("couple".into(), couple_ctx);
     Ok(ctx)
 }
 

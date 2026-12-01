@@ -62,6 +62,19 @@ pub async fn run_migrations(pool: &SqlitePool) -> AppResult<()> {
         .execute(pool)
         .await?;
     }
+
+    let sess_cols: Vec<(i64, String, String, i64, Option<String>, i64)> =
+        sqlx::query_as("PRAGMA table_info(sessions)")
+            .fetch_all(pool)
+            .await?;
+    let has_active_space = sess_cols.iter().any(|(_, name, ..)| name == "active_space_id");
+    if !has_active_space {
+        sqlx::query(
+            "ALTER TABLE sessions ADD COLUMN active_space_id INTEGER REFERENCES couple_spaces(id) ON DELETE SET NULL",
+        )
+        .execute(pool)
+        .await?;
+    }
     Ok(())
 }
 

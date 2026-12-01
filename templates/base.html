@@ -37,13 +37,21 @@
         </button>
       </div>
 
-      <div class="user-card">
+      <div class="user-card{% if couple is defined and couple.is_active %} is-couple{% endif %}">
         <span class="avatar" aria-hidden="true">{{ (user.nama|default('?'))|first|upper }}</span>
         <span class="user-meta">
           <strong>{{ user.nama|default('Pengguna') }}</strong>
           <small>{{ user.email|default('') }}</small>
         </span>
       </div>
+
+      {% if couple is defined and couple.has_space %}
+      <form method="post" action="/couple/switch" class="space-switcher" aria-label="Pindah ruang dompet">
+        <input type="hidden" name="return_to" data-current-path value="/">
+        <button type="submit" name="mode" value="pribadi" class="space-tab{% if not couple.is_active %} is-active{% endif %}">Pribadi</button>
+        <button type="submit" name="mode" value="couple" class="space-tab{% if couple.is_active %} is-active is-couple{% endif %}">{{ ico('users') }} Bersama</button>
+      </form>
+      {% endif %}
 
       <nav class="nav">
         <p class="nav-group">Ikhtisar</p>
@@ -66,6 +74,7 @@
         {{ navitem('/recurring', 'Berulang', 'repeat', 'recurring') }}
 
         <p class="nav-group">Preferensi</p>
+        {{ navitem('/couple', 'Mode Couple', 'users', 'couple') }}
         {{ navitem('/kategori', 'Kategori', 'tag', 'kategori') }}
         {{ navitem('/settings', 'Pengaturan', 'gear', 'settings') }}
       </nav>
@@ -87,6 +96,9 @@
           <span class="topbar-title">{% block title_top %}Kocek{% endblock %}</span>
         </div>
         <div class="topbar-right">
+          {% if couple is defined and couple.is_active %}
+            <a href="/couple" class="month-chip couple-chip" title="Sedang di Ruang Bersama">{{ ico('users') }} <span>{{ couple.nama }}</span></a>
+          {% endif %}
           {% if inbox_count|default(0) > 0 %}
             <a href="/inbox" class="month-chip inbox-chip" title="Draf menunggu konfirmasi">{{ ico('inbox') }} <span>{{ inbox_count }} draf</span></a>
           {% endif %}

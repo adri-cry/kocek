@@ -1182,3 +1182,43 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   color: var(--text); font-size: 12.5px; line-height: 1.45;
 }
 .field-textarea:focus { border-color: var(--lime); outline: none; }
+
+/* ============================================================
+   TAHAP 5: MODE COUPLE (RUANG BERSAMA PASANGAN)
+   ============================================================ */
+.user-card.is-couple { border-color: var(--amber-border); background: var(--amber-soft); }
+.user-card.is-couple .avatar { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+
+.space-switcher {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  padding: 4px; margin-bottom: 10px;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md);
+}
+.space-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 36px; border: 0; border-radius: 7px; background: transparent;
+  font-size: 12px; font-weight: 650; color: var(--text-3);
+  transition: background .15s, color .15s;
+}
+.space-tab .ico { width: 14px; height: 14px; }
+.space-tab:hover { color: var(--text); }
+.space-tab.is-active { background: var(--lime-soft); color: var(--lime); }
+.space-tab.is-active.is-couple { background: var(--amber-soft); color: var(--amber); }
+
+.couple-chip { border-color: var(--amber-border); background: var(--amber-soft); color: var(--amber); }
+.couple-chip .ico { color: var(--amber); }
+
+.couple-mode-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: var(--r-md);
+  background: var(--surface-2); border: 1px solid var(--line-2);
+}
+.couple-mode-banner.is-couple { border-color: var(--amber-border); background: var(--amber-soft); }
+
+.invite-code-box {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 18px 16px; border-radius: var(--r-md); text-align: center;
+  background: var(--bg-2); border: 1px dashed var(--lime-border);
+}
+.invite-digits { font-size: 28px; font-weight: 700; letter-spacing: .12em; color: var(--lime); }
+.invite-input { font-size: 18px !important; letter-spacing: .12em; text-align: center; }

@@ -82,9 +82,11 @@ pub struct SettingsForm {
 
 pub async fn simpan(
     State(state): State<AppState>,
-    CurrentUser(uid): CurrentUser,
+    sess: auth::RealSession,
     Form(form): Form<SettingsForm>,
 ) -> AppResult<Response> {
+    let uid = sess.effective_ledger_id;
+    let real_uid = sess.real_user_id;
     let gaji_cents = ledger::parse_cents(&form.gaji)?;
     if gaji_cents <= 0 {
         return Err(AppError::bad("Gaji harus lebih dari nol."));
@@ -103,14 +105,16 @@ pub async fn simpan(
     if let Some(day) = form.payday_day {
         upsert_setting(&mut *tx, uid, KEY_PAYDAY, &day.to_string()).await?;
     }
-    if let Some(nama) = form.nama.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if sess.active_space_id.is_none()
+        && let Some(nama) = form.nama.as_deref().map(str::trim).filter(|s| !s.is_empty())
+    {
         if nama.chars().count() > 50 {
             return Err(AppError::bad("Nama tampilan maksimal 50 karakter."));
         }
         let dup: Option<(i64,)> =
             sqlx::query_as("SELECT id FROM users WHERE username = ? AND id != ?")
                 .bind(nama)
-                .bind(uid)
+                .bind(real_uid)
                 .fetch_optional(&mut *tx)
                 .await?;
         if dup.is_some() {
@@ -118,7 +122,7 @@ pub async fn simpan(
         }
         sqlx::query("UPDATE users SET username = ? WHERE id = ?")
             .bind(nama)
-            .bind(uid)
+            .bind(real_uid)
             .execute(&mut *tx)
             .await?;
     }
@@ -138,9 +142,10 @@ pub struct PasswordForm {
 
 pub async fn ganti_password(
     State(state): State<AppState>,
-    CurrentUser(uid): CurrentUser,
+    sess: auth::RealSession,
     Form(form): Form<PasswordForm>,
 ) -> AppResult<Response> {
+    let uid = sess.real_user_id;
     if form.password_baru.chars().count() < 8 {
         return Err(AppError::bad("Kata sandi baru minimal 8 karakter."));
     }

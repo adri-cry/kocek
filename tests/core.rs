@@ -294,8 +294,8 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     let pos_lunas = cicilan_all.find("LunasDuluan").unwrap(); // sudah lunas -> paling bawah
     assert!(pos_mepet < pos_laptop && pos_laptop < pos_lunas, "urutan jatuh tempo cicilan salah");
 
-    // 6. All main routes render HTTP 200 cleanly (including /kategori, /kalender, /ai, /inbox)
-    for route in ["/", "/akun", "/akun/1", "/ai", "/inbox", "/transaksi", "/kategori", "/kalender", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
+    // 6. All main routes render HTTP 200 cleanly (including /kategori, /kalender, /ai, /inbox, /couple)
+    for route in ["/", "/akun", "/akun/1", "/ai", "/couple", "/inbox", "/transaksi", "/kategori", "/kalender", "/cicilan", "/piutang", "/budget", "/goals", "/recurring", "/laporan", "/settings"] {
         let (code, _, body) = http_call(port, "GET", route, Some(&cookie), None).await;
         assert_eq!(code, 200, "route {route} failed with status {code}: {body}");
         assert!(!body.contains("Terjadi kesalahan"), "route {route} returned error page");
@@ -581,7 +581,60 @@ async fn end_to_end_flows_and_all_pages_render_200() {
         .fetch_one(&pool).await.unwrap();
     assert_eq!(s1_pl_del, saldo1_before, "hapus cicilan tanpa pencairan tidak boleh memotong saldo");
 
-    // 10h. Logout requires POST (GET rejected with 405), and POST invalidates session
+    // 10h. Stage 5: Mode Couple (6-digit invite registration, shared wallet, 100% personal isolation)
+    let (st, _, _) = http_call(
+        port, "POST", "/couple/create", Some(&cookie),
+        Some("nama=Kas+Berdua&ref_key=cp-create-1"),
+    ).await;
+    assert_eq!(st, 303);
+
+    // Dalam Mode Couple aktif, akun pribadi Tester ("DompetRec") tidak boleh bocor ke daftar akun bersama
+    let (_, _, couple_akun_html) = http_call(port, "GET", "/akun", Some(&cookie), None).await;
+    assert!(couple_akun_html.contains("Kas Bersama"));
+    assert!(!couple_akun_html.contains("DompetRec"), "akun pribadi tidak boleh terlihat di Ruang Bersama");
+
+    let (inv_code, shared_acc_id): (String, i64) = sqlx::query_as(
+        "SELECT cs.invite_code, a.id FROM couple_spaces cs \
+         JOIN accounts a ON a.user_id = cs.ledger_user_id LIMIT 1",
+    ).fetch_one(&pool).await.unwrap();
+    assert_eq!(inv_code.len(), 6);
+
+    // Pasangan mendaftar memakai kode 6 digit -> berhasil & kode langsung hangus untuk orang ke-3
+    let (p_st, p_head, _) = http_call(
+        port, "POST", "/auth/register", None,
+        Some(&format!("email=pasangan%40kocek.id&nama=Pasangan&password=password123&kode={inv_code}")),
+    ).await;
+    assert_eq!(p_st, 303);
+    let partner_cookie = p_head.lines()
+        .find(|l| l.to_ascii_lowercase().starts_with("set-cookie:"))
+        .and_then(|l| l.split(':').nth(1))
+        .and_then(|v| v.trim().split(';').next())
+        .unwrap()
+        .to_string();
+
+    let (third_st, _, third_body) = http_call(
+        port, "POST", "/auth/register", None,
+        Some(&format!("email=orang3%40kocek.id&nama=Orang3&password=password123&kode={inv_code}")),
+    ).await;
+    assert_eq!(third_st, 200);
+    assert!(third_body.contains("tidak valid"), "kode undangan yang sudah dipakai harus ditolak");
+
+    // Pasangan mencatat pemasukan Rp 500.000 ke Kas Bersama -> Tester langsung melihatnya di Ruang Bersama
+    let (st, _, _) = http_call(
+        port, "POST", "/transaksi", Some(&partner_cookie),
+        Some(&format!("kind=pemasukan&tanggal=2026-12-01&jumlah_cents=50000000&akun_id={shared_acc_id}&catatan=Patungan+Dapur&ref_key=cp-tx-1")),
+    ).await;
+    assert_eq!(st, 303);
+    let (_, _, shared_tx_html) = http_call(port, "GET", "/transaksi", Some(&cookie), None).await;
+    assert!(shared_tx_html.contains("Patungan Dapur"));
+
+    // Pindah kembali ke Dompet Pribadi -> transaksi bersama tidak tercampur ke buku kas pribadi
+    let (st, _, _) = http_call(port, "POST", "/couple/switch", Some(&cookie), Some("mode=pribadi&return_to=/transaksi")).await;
+    assert_eq!(st, 303);
+    let (_, _, priv_tx_html) = http_call(port, "GET", "/transaksi", Some(&cookie), None).await;
+    assert!(!priv_tx_html.contains("Patungan Dapur"), "transaksi bersama tidak boleh bocor ke Dompet Pribadi");
+
+    // 10i. Logout requires POST (GET rejected with 405), and POST invalidates session
     let (code, _, _) = http_call(port, "GET", "/auth/logout", Some(&cookie), None).await;
     assert_eq!(code, 405);
     let (st, _, _) = http_call(port, "POST", "/auth/logout", Some(&cookie), Some("")).await;

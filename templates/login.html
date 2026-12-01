@@ -59,6 +59,8 @@
 
         {% if registration_open|default(true) %}
           <p class="auth-switch">Belum punya akun? <a href="/auth/register">Daftar sekarang</a></p>
+        {% else %}
+          <p class="auth-switch">Punya kode undangan pasangan? <a href="/auth/register">Daftar Mode Couple</a></p>
         {% endif %}
         <p class="auth-footnote">Kocek · Catatan keuangan pribadi</p>
       </div>
