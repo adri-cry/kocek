@@ -171,7 +171,7 @@
                 <td class="col-main">
                   <strong>{{ t.catatan if t.catatan else 'Tanpa catatan' }}</strong>
                   <span class="cell-sub">
-                    {% if t.kategori %}<span class="dot dot-inline" style="background:{{ t.warna_kategori|default('#64748b') }}"></span>{{ t.kategori }}{% else %}Tanpa kategori{% endif %}{% if t.nama_tujuan %} · ke {{ t.nama_tujuan }}{% endif %}
+                    {% if t.kategori %}<span class="dot dot-inline" style="background:{{ t.warna_kategori|default('#a3aea5') }}"></span>{{ t.kategori }}{% else %}Tanpa kategori{% endif %}{% if t.nama_tujuan %} · ke {{ t.nama_tujuan }}{% endif %}
                   </span>
                   <span class="cell-meta-mobile mono">{{ t.tanggal }} · {{ t.nama_akun|default('Tanpa akun') }} · {{ kind_label(t.kind) }}</span>
                 </td>

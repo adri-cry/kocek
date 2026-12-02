@@ -99,10 +99,10 @@
       <ul class="day-tx-list mt">
         {% for t in day_tx %}
           <li class="day-tx-row">
-            <span class="day-tx-dot" style="background:{{ t.warna_kategori|default('#64748b') }}"></span>
+            <span class="day-tx-dot" style="background:{{ t.warna_kategori|default('#a3aea5') }}"></span>
             <div class="day-tx-main">
               <strong>{{ t.catatan if t.catatan else 'Tanpa catatan' }}</strong>
-              <small>{{ t.kategori if t.kategori else kind_label(t.kind) }} · {{ t.nama_akun }}{% if t.nama_tujuan %} → {{ t.nama_tujuan }}{% endif %}</small>
+              <small>{{ t.kategori if t.kategori else kind_label(t.kind) }} · {{ t.nama_akun }}{% if t.nama_tujuan %} · ke {{ t.nama_tujuan }}{% endif %}</small>
             </div>
             <div class="day-tx-right">
               <span class="mono day-tx-amt {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
@@ -111,7 +111,7 @@
               <div class="row-actions">
                 <button
                   type="button"
-                  class="icon-btn icon-btn-xs"
+                  class="icon-btn"
                   aria-label="Ubah transaksi"
                   title="Ubah"
                   data-tx-edit
@@ -128,7 +128,7 @@
                 <form method="post" action="/transaksi/{{ t.id }}/delete" class="form-inline-action">
                   {{ ref_field('cal_del_' ~ t.id) }}
                   <input type="hidden" name="return_to" value="/kalender?bulan={{ bulan }}&tanggal={{ selected_tanggal }}">
-                  <button class="icon-btn icon-btn-xs icon-btn-danger" type="submit" aria-label="Hapus transaksi" title="Hapus" onclick="return confirm('Yakin hapus transaksi ini?')">{{ ico('trash') }}</button>
+                  <button class="icon-btn icon-btn-danger" type="submit" aria-label="Hapus transaksi" title="Hapus" onclick="return confirm('Yakin hapus transaksi ini?')">{{ ico('trash') }}</button>
                 </form>
               </div>
             </div>

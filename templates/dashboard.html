@@ -7,8 +7,13 @@
 
 <header class="page-head">
   <div>
-    <h1>Halo, {{ user.nama|default('teman') }}</h1>
-    <p class="lede">Ringkasan keuangan periode {{ bulan|bulan_label }} {{ tahun }}.</p>
+    {% if couple is defined and couple.is_active %}
+      <h1>{{ couple.nama }}</h1>
+      <p class="lede">Ringkasan ruang bersama ({{ couple.members_label }}) periode {{ bulan|bulan_label }} {{ tahun }}.</p>
+    {% else %}
+      <h1>Halo, {{ user.nama|default('teman') }}</h1>
+      <p class="lede">Ringkasan keuangan periode {{ bulan|bulan_label }} {{ tahun }}.</p>
+    {% endif %}
   </div>
   <div class="page-head-actions">
     <form method="get" action="/" class="month-picker">

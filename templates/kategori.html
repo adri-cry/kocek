@@ -55,7 +55,7 @@
           <input id="kat-warna" name="warna" type="color" value="#c8f169" class="color-input">
           <div class="swatch-list" data-swatch-target="kat-warna">
             {% for sw in ['#c8f169','#10b981','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#ff7a68','#f59e0b','#eab308','#94a3b8'] %}
-              <button type="button" class="swatch-btn" data-color="{{ sw }}" style="background:{{ sw }}" aria-label="Pilih warna {{ sw }}"></button>
+              <button type="button" class="swatch-btn" data-color="{{ sw }}" aria-label="Pilih warna {{ sw }}"><span style="background:{{ sw }}"></span></button>
             {% endfor %}
           </div>
         </div>

@@ -133,28 +133,28 @@
         <details class="disclose" open>
           <summary>{{ ico('phone') }} Resep 1 · Ketuk Belakang iPhone 2x (QRIS & m-Banking)</summary>
           <ol class="guide-steps">
-            <li>Buka app <strong>Shortcuts (Pintasan)</strong> di iPhone → ketuk <strong>+</strong> buat pintasan baru bernama <code>Kocek Screenshot</code>.</li>
+            <li>Buka app <strong>Shortcuts (Pintasan)</strong> di iPhone, ketuk <strong>+</strong> lalu buat pintasan baru bernama <code>Kocek Screenshot</code>.</li>
             <li>Tambah aksi <strong>Take Screenshot</strong> (Ambil Jepretan Layar).</li>
-            <li>Tambah aksi <strong>Extract Text from Image</strong> (Ekstrak Teks dari Gambar) → pastikan inputnya <em>Screenshot</em>.</li>
-            <li>Tambah aksi <strong>Get Contents of URL</strong> (Ambil Isi URL) → tempel <strong>URL Webhook</strong> di atas → ubah Method ke <strong>POST</strong> → Request Body pilih <strong>Form</strong> → tambah field kunci <code>text</code> dengan isi variabel <em>Text from Image</em>.</li>
+            <li>Tambah aksi <strong>Extract Text from Image</strong> (Ekstrak Teks dari Gambar), pastikan inputnya <em>Screenshot</em>.</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong>, tempel <strong>URL Webhook</strong> di atas, pilih Method <strong>POST</strong>, Request Body <strong>Form</strong>, lalu isi field <code>text</code> dengan variabel <em>Text from Image</em>.</li>
             <li><em>(Opsional)</em> Tambah aksi <strong>Show Notification</strong> untuk menampilkan balasan dari Kocek.</li>
-            <li>Buka <strong>Settings iPhone → Accessibility → Touch → Back Tap → Double Tap</strong> → pilih <code>Kocek Screenshot</code>. Sekarang habis bayar QRIS tinggal ketuk punggung iPhone 2x!</li>
+            <li>Buka <strong>Settings iPhone &gt; Accessibility &gt; Touch &gt; Back Tap &gt; Double Tap</strong>, lalu pilih <code>Kocek Screenshot</code>. Selesai bayar QRIS tinggal ketuk punggung iPhone 2x.</li>
           </ol>
         </details>
 
         <details class="disclose">
           <summary>{{ ico('inbox') }} Resep 2 · Otomatis Penuh dari Email / SMS Bank</summary>
           <ol class="guide-steps">
-            <li>Di app <strong>Shortcuts</strong>, buka tab bawah <strong>Automation</strong> → ketuk <strong>+</strong> → pilih <strong>Email</strong> (mis. pengirim mengandung <code>bca</code> / <code>mandiri</code> / <code>seabank</code>) atau <strong>Message</strong> → pilih <strong>Run Immediately</strong>.</li>
-            <li>Tambah aksi <strong>Get Contents of URL</strong> → tempel URL Webhook di atas → Method <strong>POST</strong> → Body <strong>Form</strong> → field <code>text</code> diisi <em>Shortcut Input (Content)</em> dan field <code>source</code> diisi <code>Email Bank</code>.</li>
+            <li>Di app <strong>Shortcuts</strong>, buka tab bawah <strong>Automation</strong>, ketuk <strong>+</strong>, pilih <strong>Email</strong> (pengirim mengandung <code>bca</code> / <code>mandiri</code> / <code>seabank</code>) atau <strong>Message</strong>, lalu pilih <strong>Run Immediately</strong>.</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong>, tempel URL Webhook di atas, pilih Method <strong>POST</strong> dan Body <strong>Form</strong>, lalu isi field <code>text</code> dengan <em>Shortcut Input (Content)</em> serta field <code>source</code> dengan <code>Email Bank</code>.</li>
           </ol>
         </details>
 
         <details class="disclose">
           <summary>{{ ico('mic') }} Resep 3 · "Hey Siri, Catat Kocek"</summary>
           <ol class="guide-steps">
-            <li>Buat Shortcut bernama <code>Catat Kocek</code> → tambah aksi <strong>Dictate Text</strong> (Bahasa Indonesia).</li>
-            <li>Tambah aksi <strong>Get Contents of URL</strong> → tempel URL Webhook (tambahkan <code>&amp;auto_save=1</code> di ujung URL jika ingin langsung memotong saldo tanpa mampir ke Kotak Masuk) → Method <strong>POST</strong> → Form field <code>text</code> = <em>Dictated Text</em>.</li>
+            <li>Buat Shortcut bernama <code>Catat Kocek</code>, lalu tambah aksi <strong>Dictate Text</strong> (Bahasa Indonesia).</li>
+            <li>Tambah aksi <strong>Get Contents of URL</strong>, tempel URL Webhook (tambahkan <code>&amp;auto_save=1</code> di ujung URL bila ingin langsung memotong saldo tanpa mampir ke Kotak Masuk), pilih Method <strong>POST</strong>, dan isi field <code>text</code> dengan <em>Dictated Text</em>.</li>
           </ol>
         </details>
 

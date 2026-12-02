@@ -70,7 +70,7 @@
 
   <form method="post" action="/ai/chat" class="ai-composer" id="ai-chat-form">
     {{ ref_field('ai_chat') }}
-    <input type="text" id="ai-chat-input" name="pesan" maxlength="1000" placeholder="Tulis pertanyaan atau perintah catat transaksi..." autocomplete="off" required>
+    <input type="text" id="ai-chat-input" name="pesan" maxlength="1000" placeholder="Tulis pertanyaan atau perintah catat transaksi..." aria-label="Pesan atau perintah transaksi untuk Kocek AI" autocomplete="off" required>
     <button type="button" class="icon-btn smart-icon-btn" id="ai-voice-btn" title="Dikte suara" aria-label="Dikte suara">{{ ico('mic') }}</button>
     <button type="submit" class="btn btn-accent">{{ ico('send') }} <span>Kirim</span></button>
   </form>

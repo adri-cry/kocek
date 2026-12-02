@@ -532,7 +532,7 @@ fn local_analyst_reply(question: &str, snap: &Value) -> String {
          • Total saldo akun: {saldo}\n\
          • Bulan ini: Masuk {masuk} · Keluar {keluar}\n\
          • Aman dibelanjakan hari ini: {aman_hari}\n\
-         • Skor kesehatan: {skor}/100 ({predikat}) — {saran}\n\n\
+         • Skor kesehatan: {skor}/100 ({predikat}). {saran}\n\n\
          Tips: Ketik kalimat seperti \"catat kopi 25rb pakai bca\" untuk langsung membuat draf transaksi, atau sambungkan model LLM di Pengaturan untuk diskusi bebas."
     )
 }

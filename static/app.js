@@ -417,7 +417,7 @@ if ('serviceWorker' in navigator) {
       if (!qSmartText) return;
       var teks = qSmartText.value.trim();
       if (!teks) return;
-      if (qSmartBtn) qSmartBtn.disabled = true;
+      if (qSmartBtn) { qSmartBtn.disabled = true; qSmartBtn.textContent = '...'; }
       fetch('/ai/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -437,7 +437,7 @@ if ('serviceWorker' in navigator) {
         .catch(function () {
           if (qError) { qError.textContent = 'Gagal menghubungi parser.'; qError.hidden = false; }
         })
-        .finally(function () { if (qSmartBtn) qSmartBtn.disabled = false; });
+        .finally(function () { if (qSmartBtn) { qSmartBtn.disabled = false; qSmartBtn.textContent = 'Isi'; } });
     }
 
     if (qSmartBtn) qSmartBtn.addEventListener('click', runSmartParse);
@@ -555,6 +555,16 @@ if ('serviceWorker' in navigator) {
         aiChatForm.requestSubmit();
       });
     });
+    if (aiChatForm) {
+      aiChatForm.addEventListener('submit', function () {
+        var btn = aiChatForm.querySelector('button[type="submit"]');
+        if (btn) {
+          btn.disabled = true;
+          var sp = btn.querySelector('span');
+          if (sp) sp.textContent = 'Mengirim...';
+        }
+      });
+    }
 
     document.querySelectorAll('[data-ai-preset-url]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -638,7 +648,9 @@ if ('serviceWorker' in navigator) {
 
         var endpoint = qForm.getAttribute('data-quick-endpoint') || '/transaksi/quick';
         var body = new URLSearchParams(new FormData(qForm));
+        var qSubmitSpan = qSubmit ? qSubmit.querySelector('span') : null;
         if (qSubmit) qSubmit.disabled = true;
+        if (qSubmitSpan) qSubmitSpan.textContent = 'Menyimpan...';
 
         fetch(endpoint, {
           method: 'POST',
@@ -675,6 +687,7 @@ if ('serviceWorker' in navigator) {
           })
           .finally(function () {
             if (qSubmit) qSubmit.disabled = false;
+            if (qSubmitSpan) qSubmitSpan.textContent = 'Simpan transaksi';
           });
       });
     }

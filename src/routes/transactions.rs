@@ -174,7 +174,7 @@ async fn fetch_rows(
 ) -> AppResult<Vec<TxRow>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
         "SELECT t.id, t.kind, t.tanggal, t.jumlah_cents, t.akun_id, t.akun_tujuan_id, t.kategori_id, \
-         a.nama, COALESCE(b.nama, ''), COALESCE(c.nama, ''), COALESCE(c.warna, '#64748b'), t.catatan \
+         a.nama, COALESCE(b.nama, ''), COALESCE(c.nama, ''), COALESCE(c.warna, '#a3aea5'), t.catatan \
          FROM transactions t \
          JOIN accounts a ON a.id = t.akun_id AND a.user_id = t.user_id \
          LEFT JOIN accounts b ON b.id = t.akun_tujuan_id AND b.user_id = t.user_id \
