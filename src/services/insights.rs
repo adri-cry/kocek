@@ -97,67 +97,104 @@ pub fn net_worth_tier(net_worth_cents: i64) -> (&'static str, u8, i64, Option<&'
     }
 }
 
+/// Input lengkap perhitungan skor kesehatan finansial 0-100.
+pub struct HealthInput {
+    pub masuk_cents: i64,
+    pub keluar_cents: i64,
+    pub keluar_anggaran_cents: i64,
+    pub batas_siklus_cents: i64,
+    pub tagihan_cicilan_bulan_cents: i64,
+    pub sisa_cicilan_jatuh_tempo_cents: i64,
+    pub sisa_utang_total_cents: i64,
+    pub overdue_count: i64,
+    pub kas_likuid_cents: i64,
+    pub patokan_gaji_cents: i64,
+}
+
 /// Hitung skor kesehatan finansial 0-100 dari 4 pilar (masing-masing 0-25).
-pub fn calc_health_score(
-    masuk_cents: i64,
-    keluar_cents: i64,
-    batas_siklus_cents: i64,
-    cicilan_bulan_cents: i64,
-    overdue_count: i64,
-    kas_likuid_cents: i64,
-    patokan_gaji_cents: i64,
-) -> Value {
-    // 1. Arus kas & rasio hemat (0-25)
-    let acuan_masuk = if masuk_cents > 0 {
-        masuk_cents
-    } else {
-        patokan_gaji_cents.max(1)
-    };
-    let surplus = acuan_masuk - keluar_cents;
-    let skor_arus_kas = if masuk_cents == 0 && keluar_cents == 0 {
+pub fn calc_health_score(inp: &HealthInput) -> Value {
+    let acuan_masuk = inp.masuk_cents.max(inp.patokan_gaji_cents).max(1);
+
+    // 1. Arus kas & rasio hemat siklus (0-25), termasuk sisa cicilan jatuh tempo siklus ini
+    //    agar awal bulan sebelum bayar angsuran tidak memberi surplus semu.
+    let beban_kas_siklus = inp
+        .keluar_cents
+        .saturating_add(inp.sisa_cicilan_jatuh_tempo_cents.max(0));
+    let proyeksi_surplus = acuan_masuk - beban_kas_siklus;
+    let skor_arus_kas = if inp.masuk_cents == 0 && beban_kas_siklus == 0 {
         15
-    } else if surplus <= 0 {
+    } else if proyeksi_surplus <= 0 {
         0
     } else {
-        // Target hemat >= 20% dari pemasukan/patokan -> 25 poin penuh
         let target_hemat = (acuan_masuk / 5).max(1);
-        ((surplus.saturating_mul(25)) / target_hemat).clamp(0, 25)
+        ((proyeksi_surplus.saturating_mul(25)) / target_hemat).clamp(0, 25)
     };
 
-    // 2. Disiplin anggaran (0-25)
-    let cap = batas_siklus_cents.max(1);
-    let skor_anggaran = if keluar_cents <= cap {
+    // 2. Disiplin anggaran belanja variabel (0-25)
+    let cap = inp.batas_siklus_cents.max(1);
+    let skor_anggaran = if inp.keluar_anggaran_cents <= cap {
         25
     } else {
-        let over_pct = ((keluar_cents - cap).saturating_mul(100)) / cap;
+        let over_pct = ((inp.keluar_anggaran_cents - cap).saturating_mul(100)) / cap;
         (25 - over_pct).clamp(0, 25)
     };
 
-    // 3. Beban cicilan & ketepatan waktu (0-25)
-    let batas_cicilan_aman = (patokan_gaji_cents.max(1) * 30) / 100;
-    let mut skor_cicilan = if cicilan_bulan_cents == 0 {
-        25
-    } else if cicilan_bulan_cents <= batas_cicilan_aman {
-        22
-    } else {
-        let over = ((cicilan_bulan_cents - batas_cicilan_aman).saturating_mul(20))
-            / batas_cicilan_aman.max(1);
-        (20 - over).clamp(0, 20)
-    };
-    if overdue_count > 0 {
+    // 3. Beban cicilan bulanan, rasio utang bersih & ketepatan waktu (0-25)
+    let batas_cicilan_aman = (acuan_masuk * 30) / 100;
+    let mut skor_cicilan =
+        if inp.tagihan_cicilan_bulan_cents <= 0 && inp.sisa_utang_total_cents <= 0 {
+            25
+        } else if inp.tagihan_cicilan_bulan_cents <= 0 {
+            22
+        } else if inp.tagihan_cicilan_bulan_cents <= batas_cicilan_aman {
+            let used = (inp.tagihan_cicilan_bulan_cents.saturating_mul(6))
+                / batas_cicilan_aman.max(1);
+            (24 - used).clamp(18, 24)
+        } else {
+            let over = ((inp.tagihan_cicilan_bulan_cents - batas_cicilan_aman)
+                .saturating_mul(17))
+                / batas_cicilan_aman.max(1);
+            (17 - over).clamp(0, 17)
+        };
+
+    let utang_bersih = (inp.sisa_utang_total_cents - inp.kas_likuid_cents.max(0)).max(0);
+    if utang_bersih >= acuan_masuk.saturating_mul(6) {
+        skor_cicilan = skor_cicilan.min(4);
+    } else if utang_bersih >= acuan_masuk.saturating_mul(3) {
+        skor_cicilan = skor_cicilan.min(8);
+    } else if utang_bersih > 0 {
+        skor_cicilan = skor_cicilan.min(12);
+    }
+    if inp.overdue_count > 0 {
         skor_cicilan = (skor_cicilan - 15).max(0);
     }
 
-    // 4. Cadangan kas likuid vs pengeluaran bulanan (0-25, target >= 3x pengeluaran)
-    let acuan_biaya_bulanan = keluar_cents.max((patokan_gaji_cents * 60) / 100).max(1);
+    // 4. Cadangan kas bebas setelah kewajiban cicilan siklus berjalan (0-25, target >= 3x biaya rutin)
+    let kas_bebas_siklus = inp.kas_likuid_cents - inp.sisa_cicilan_jatuh_tempo_cents.max(0);
+    let biaya_hidup_acuan = inp.keluar_anggaran_cents.max((acuan_masuk * 60) / 100);
+    let acuan_biaya_bulanan = biaya_hidup_acuan
+        .saturating_add(inp.tagihan_cicilan_bulan_cents.max(0).min(acuan_masuk))
+        .max(1);
     let target_darurat = acuan_biaya_bulanan.saturating_mul(3);
-    let skor_cadangan = if kas_likuid_cents <= 0 {
+    let mut skor_cadangan = if kas_bebas_siklus <= 0 {
         0
     } else {
-        ((kas_likuid_cents.saturating_mul(25)) / target_darurat).clamp(0, 25)
+        ((kas_bebas_siklus.saturating_mul(25)) / target_darurat).clamp(0, 25)
     };
+    if inp.sisa_utang_total_cents > inp.kas_likuid_cents {
+        skor_cadangan = skor_cadangan.min(12);
+    }
 
-    let total = (skor_arus_kas + skor_anggaran + skor_cicilan + skor_cadangan).clamp(0, 100);
+    let mut total = (skor_arus_kas + skor_anggaran + skor_cicilan + skor_cadangan).clamp(0, 100);
+    // Selama cicilan kritis (0/25), ada tunggakan, atau total utang > kas likuid (kekayaan bersih negatif),
+    // skor ditahan maksimal di level Waspada (< 60) agar tidak pernah berlabel Sehat/Prima.
+    if skor_cicilan == 0
+        || inp.overdue_count > 0
+        || inp.sisa_utang_total_cents > inp.kas_likuid_cents
+    {
+        total = total.min(58);
+    }
+
     let (predikat, tone) = if total >= 80 {
         ("Prima", "in")
     } else if total >= 60 {
@@ -168,12 +205,20 @@ pub fn calc_health_score(
         ("Perlu perhatian", "out")
     };
 
-    let saran = if overdue_count > 0 {
+    let saran = if inp.overdue_count > 0 {
         "Ada angsuran cicilan lewat jatuh tempo. Prioritaskan pelunasan agar beban tidak menumpuk."
+    } else if skor_cicilan == 0
+        || (inp.sisa_utang_total_cents > inp.kas_likuid_cents && skor_arus_kas == 0)
+    {
+        "Beban cicilan dan total utang melampaui kas serta pemasukan bulanan. Tahan utang baru dan fokus lunasi cicilan terbesar."
+    } else if inp.sisa_utang_total_cents > inp.kas_likuid_cents {
+        "Total sisa utang masih lebih besar dari kas likuid. Jaga arus kas tetap surplus hingga kekayaan bersih kembali positif."
+    } else if skor_cicilan < 15 {
+        "Porsi cicilan bulanan melebihi batas ideal 30% pemasukan. Hindari cicilan baru sampai angsuran berjalan berkurang."
     } else if skor_anggaran < 18 {
         "Pengeluaran siklus ini melampaui batas anggaran. Tahan belanja keinginan sampai gajian berikutnya."
     } else if skor_cadangan < 12 {
-        "Cadangan kas likuid belum mencapai 1,5x biaya bulanan. Sisihkan minimal 20% ke akun/tujuan darurat."
+        "Cadangan kas bebas belum mencapai 1,5x biaya bulanan. Sisihkan minimal 20% ke akun atau tujuan darurat."
     } else if skor_arus_kas < 15 {
         "Rasio tabungan periode ini masih tipis. Jaga pengeluaran harian di bawah batas aman."
     } else {
@@ -341,30 +386,37 @@ pub async fn compute_user_insights(db: &SqlitePool, uid: i64) -> AppResult<Value
     .bind(uid)
     .fetch_one(db)
     .await?;
-    let (cicilan_bulan, overdue_count): (i64, i64) = sqlx::query_as(
-        "SELECT COALESCE(SUM(CASE WHEN substr(jatuh_tempo, 1, 7) = ? THEN MAX(jumlah_cents - paid_cents, 0) ELSE 0 END), 0), \
-                COALESCE(SUM(CASE WHEN jatuh_tempo < ? AND paid_cents < jumlah_cents THEN 1 ELSE 0 END), 0) \
-         FROM installments WHERE user_id = ?",
-    )
-    .bind(ym_today)
-    .bind(&today)
-    .bind(uid)
-    .fetch_one(db)
-    .await?;
+    let (tagihan_cicilan_siklus, sisa_cicilan_jatuh_tempo, overdue_count): (i64, i64, i64) =
+        sqlx::query_as(
+            "SELECT COALESCE(SUM(CASE WHEN jatuh_tempo >= ? AND jatuh_tempo <= ? THEN jumlah_cents ELSE 0 END), 0), \
+                    COALESCE(SUM(CASE WHEN jatuh_tempo <= ? THEN MAX(jumlah_cents - paid_cents, 0) ELSE 0 END), 0), \
+                    COALESCE(SUM(CASE WHEN jatuh_tempo < ? AND paid_cents < jumlah_cents THEN 1 ELSE 0 END), 0) \
+             FROM installments WHERE user_id = ?",
+        )
+        .bind(&cycle_start)
+        .bind(&cycle_end)
+        .bind(&cycle_end)
+        .bind(&today)
+        .bind(uid)
+        .fetch_one(db)
+        .await?;
 
     let kas_likuid = saldo_akun + saldo_goals;
     let net_worth_cents = kas_likuid + sisa_piutang - sisa_utang;
     let (tier_nama, tier_level, tier_pct, tier_next) = net_worth_tier(net_worth_cents);
 
-    let health = calc_health_score(
-        masuk_siklus,
-        keluar_siklus,
+    let health = calc_health_score(&HealthInput {
+        masuk_cents: masuk_siklus,
+        keluar_cents: keluar_siklus,
+        keluar_anggaran_cents: keluar_harian_siklus,
         batas_siklus_cents,
-        cicilan_bulan,
+        tagihan_cicilan_bulan_cents: tagihan_cicilan_siklus,
+        sisa_cicilan_jatuh_tempo_cents: sisa_cicilan_jatuh_tempo,
+        sisa_utang_total_cents: sisa_utang,
         overdue_count,
-        kas_likuid,
-        gaji_cents,
-    );
+        kas_likuid_cents: kas_likuid,
+        patokan_gaji_cents: gaji_cents,
+    });
 
     // Streak pencatatan harian (ambil maksimal 400 tanggal unik terakhir)
     let tx_dates: Vec<(String,)> = sqlx::query_as(
@@ -419,7 +471,7 @@ pub async fn compute_user_insights(db: &SqlitePool, uid: i64) -> AppResult<Value
 
 #[cfg(test)]
 mod tests {
-    use super::{calc_health_score, compute_streak, net_worth_tier, payday_window};
+    use super::{HealthInput, calc_health_score, compute_streak, net_worth_tier, payday_window};
 
     #[test]
     fn payday_window_handles_day_1_and_day_25() {
@@ -470,27 +522,74 @@ mod tests {
 
     #[test]
     fn health_score_penalizes_overdue_and_rewards_surplus() {
-        let prima = calc_health_score(
-            1_000_000_000, // masuk 10 jt
-            600_000_000,   // keluar 6 jt
-            800_000_000,   // budget 8 jt
-            0,
-            0,
-            2_000_000_000, // kas 20 jt (> 3x keluar)
-            1_000_000_000,
-        );
+        let prima = calc_health_score(&HealthInput {
+            masuk_cents: 1_000_000_000, // masuk 10 jt
+            keluar_cents: 600_000_000,  // keluar 6 jt
+            keluar_anggaran_cents: 600_000_000,
+            batas_siklus_cents: 800_000_000, // budget 8 jt
+            tagihan_cicilan_bulan_cents: 0,
+            sisa_cicilan_jatuh_tempo_cents: 0,
+            sisa_utang_total_cents: 0,
+            overdue_count: 0,
+            kas_likuid_cents: 2_000_000_000, // kas 20 jt (> 3x keluar)
+            patokan_gaji_cents: 1_000_000_000,
+        });
         assert_eq!(prima["total"], 100);
         assert_eq!(prima["predikat"], "Prima");
 
-        let telat = calc_health_score(
-            500_000_000,
-            600_000_000,
-            400_000_000,
-            200_000_000,
-            1,
-            50_000_000,
-            500_000_000,
-        );
+        let telat = calc_health_score(&HealthInput {
+            masuk_cents: 500_000_000,
+            keluar_cents: 600_000_000,
+            keluar_anggaran_cents: 600_000_000,
+            batas_siklus_cents: 400_000_000,
+            tagihan_cicilan_bulan_cents: 200_000_000,
+            sisa_cicilan_jatuh_tempo_cents: 200_000_000,
+            sisa_utang_total_cents: 1_000_000_000,
+            overdue_count: 1,
+            kas_likuid_cents: 50_000_000,
+            patokan_gaji_cents: 500_000_000,
+        });
         assert!(telat["total"].as_i64().unwrap() < 40);
+    }
+
+    #[test]
+    fn health_score_never_marks_heavy_debt_or_negative_net_worth_healthy() {
+        // Awal bulan gajian: masuk 4,11 jt, belanja harian baru 641 rb, tapi cicilan bulan ini 8,2 jt & utang 28 jt.
+        let utang_berat = calc_health_score(&HealthInput {
+            masuk_cents: 411_669_600,
+            keluar_cents: 64_154_900,
+            keluar_anggaran_cents: 64_154_900,
+            batas_siklus_cents: 280_000_000,
+            tagihan_cicilan_bulan_cents: 820_110_600,
+            sisa_cicilan_jatuh_tempo_cents: 820_110_600,
+            sisa_utang_total_cents: 2_798_174_300,
+            overdue_count: 0,
+            kas_likuid_cents: 738_626_500,
+            patokan_gaji_cents: 350_000_000,
+        });
+        assert!(utang_berat["total"].as_i64().unwrap() < 40);
+        assert_eq!(utang_berat["predikat"], "Perlu perhatian");
+        assert_eq!(utang_berat["arus_kas"], 0);
+        assert_eq!(utang_berat["anggaran"], 25);
+        assert_eq!(utang_berat["cicilan"], 0);
+        assert_eq!(utang_berat["cadangan"], 0);
+        let saran = utang_berat["saran"].as_str().unwrap().to_lowercase();
+        assert!(saran.contains("cicilan") && saran.contains("utang"));
+
+        // Cicilan bulanan aman (20% gaji) namun total utang > kas likuid (kekayaan bersih negatif).
+        let nw_negatif = calc_health_score(&HealthInput {
+            masuk_cents: 1_000_000_000,
+            keluar_cents: 300_000_000,
+            keluar_anggaran_cents: 300_000_000,
+            batas_siklus_cents: 800_000_000,
+            tagihan_cicilan_bulan_cents: 200_000_000,
+            sisa_cicilan_jatuh_tempo_cents: 200_000_000,
+            sisa_utang_total_cents: 2_800_000_000,
+            overdue_count: 0,
+            kas_likuid_cents: 1_200_000_000,
+            patokan_gaji_cents: 1_000_000_000,
+        });
+        assert!(nw_negatif["total"].as_i64().unwrap() <= 58);
+        assert_eq!(nw_negatif["predikat"], "Waspada");
     }
 }
