@@ -53,9 +53,9 @@
 
       <div class="field">
         <label for="akun_id">Akun</label>
-        <select id="akun_id" name="akun_id" required>
+        <select id="akun_id" name="akun_id" required data-priv-select>
           <option value="">Pilih akun</option>
-          {% for a in akun|default([]) %}<option value="{{ a.id }}"{% if quick_default_akun_id and quick_default_akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+          {% for a in akun|default([]) %}<option value="{{ a.id }}" data-priv-opt="{{ a.nama }}"{% if quick_default_akun_id and quick_default_akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
         </select>
         {% if not akun is defined or akun|length == 0 %}
           <p class="hint hint-warn">Belum ada akun. <a class="text-link" href="/akun">Buat akun dulu</a>.</p>
@@ -158,8 +158,8 @@
 
     {% if transaksi is defined and transaksi|length > 0 %}
       <div class="hero-flow mt">
-        <span class="flow flow-in">Masuk {{ total_masuk_cents|default(0)|rupiah }}</span>
-        <span class="flow flow-out">Keluar {{ total_keluar_cents|default(0)|rupiah }}</span>
+        <span class="flow flow-in">Masuk <span data-priv>{{ total_masuk_cents|default(0)|rupiah }}</span></span>
+        <span class="flow flow-out">Keluar <span data-priv>{{ total_keluar_cents|default(0)|rupiah }}</span></span>
       </div>
       <div class="table-scroll">
         <table class="table table-responsive">
@@ -177,7 +177,7 @@
                 </td>
                 <td class="muted col-hide-mobile">{{ t.nama_akun|default('Tanpa akun') }}</td>
                 <td class="col-hide-mobile">{{ badge(kind_label(t.kind), 'in' if t.kind == 'pemasukan' else ('out' if t.kind == 'pengeluaran' else 'net')) }}</td>
-                <td class="right mono col-amount {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
+                <td class="right mono col-amount {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}" data-priv>
                   {% if t.kind == 'pemasukan' %}+{% elif t.kind == 'pengeluaran' %}-{% endif %}{{ t.jumlah_cents|rupiah }}
                 </td>
                 <td class="right col-actions">

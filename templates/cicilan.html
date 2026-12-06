@@ -29,16 +29,16 @@
 <section class="report-stats" aria-label="Ringkasan cicilan">
   <div class="report-stat">
     <span class="kicker">Tagihan {{ bulan_aktif.bulan|bulan_label }} {{ bulan_aktif.bulan[:4] }}</span>
-    <strong class="{% if (bulan_aktif.sisa_cents|default(0)) > 0 %}text-coral{% else %}text-lime{% endif %}">{{ bulan_aktif.sisa_cents|default(0)|rupiah }}</strong>
-    <p class="stat-note">{{ bulan_aktif.jumlah|default(0) }} angsuran{% if (bulan_aktif.terbayar_cents|default(0)) > 0 %} · terbayar {{ bulan_aktif.terbayar_cents|rupiah }}{% endif %}</p>
+    <strong class="{% if (bulan_aktif.sisa_cents|default(0)) > 0 %}text-coral{% else %}text-lime{% endif %}" data-priv>{{ bulan_aktif.sisa_cents|default(0)|rupiah }}</strong>
+    <p class="stat-note">{{ bulan_aktif.jumlah|default(0) }} angsuran{% if (bulan_aktif.terbayar_cents|default(0)) > 0 %} · terbayar <span data-priv>{{ bulan_aktif.terbayar_cents|rupiah }}</span>{% endif %}</p>
   </div>
   <div class="report-stat">
     <span class="kicker">Sisa belum dibayar</span>
-    <strong class="text-coral">{{ totals.sisa|rupiah }}</strong>
+    <strong class="text-coral" data-priv>{{ totals.sisa|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Total pokok pinjaman</span>
-    <strong>{{ totals.pokok|rupiah }}</strong>
+    <strong data-priv>{{ totals.pokok|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Jumlah pinjaman</span>
@@ -61,7 +61,7 @@
       {% set is_selected = filter_bulan|default('all') == m.bulan %}
       <a class="month-due-card{% if is_selected %} is-active{% endif %}" href="{% if is_selected %}/cicilan{% else %}/cicilan?bulan={{ m.bulan }}{% endif %}">
         <span class="month-due-label">{{ m.bulan|bulan_label }} {{ m.bulan[:4] }}</span>
-        <strong class="mono {% if (m.sisa_cents|int) > 0 %}text-coral{% else %}text-lime{% endif %}">{{ m.sisa_cents|rupiah }}</strong>
+        <strong class="mono {% if (m.sisa_cents|int) > 0 %}text-coral{% else %}text-lime{% endif %}" data-priv>{{ m.sisa_cents|rupiah }}</strong>
         <span class="month-due-meta">{{ m.jumlah }} tagihan{% if (m.sisa_cents|int) == 0 %} · lunas{% endif %}</span>
       </a>
     {% endfor %}
@@ -99,9 +99,9 @@
       </div>
       <div class="field">
         <label for="akun-pinjaman">Cairkan ke akun <span class="opt">opsional</span></label>
-        <select id="akun-pinjaman" name="akun_id">
+        <select id="akun-pinjaman" name="akun_id" data-priv-select>
           <option value="">Hanya catat cicilan (tidak ubah saldo akun)</option>
-          {% for a in akun|default([]) %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+          {% for a in akun|default([]) %}<option value="{{ a.id }}" data-priv-opt="{{ a.nama }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
         </select>
         <p class="hint">Biarkan kosong untuk PayLater atau tagihan yang tidak menambah saldo rekening.</p>
       </div>
@@ -135,10 +135,10 @@
         </div>
 
         <div class="loan-meta">
-          <span>Pokok <strong>{{ l.pokok_cents|rupiah }}</strong></span>
+          <span>Pokok <strong data-priv>{{ l.pokok_cents|rupiah }}</strong></span>
           <span>Tenor <strong>{{ l.tenor }} bulan</strong></span>
-          <span>Terbayar <strong class="text-lime">{{ terbayar|rupiah }}</strong></span>
-          <span>Sisa <strong class="text-coral">{{ l.sisa_cents|rupiah }}</strong></span>
+          <span>Terbayar <strong class="text-lime" data-priv>{{ terbayar|rupiah }}</strong></span>
+          <span>Sisa <strong class="text-coral" data-priv>{{ l.sisa_cents|rupiah }}</strong></span>
         </div>
 
         {% if ns.next %}
@@ -154,14 +154,14 @@
                 <strong>Angsuran ke-{{ i.no }}</strong>
                 <span class="loan-next-due{% if i.jatuh_tempo < today %} is-late{% endif %}">{{ ico('calendar') }} Jatuh tempo {{ i.jatuh_tempo }}{% if i.jatuh_tempo < today %} · terlambat{% endif %}</span>
               </div>
-              <span class="loan-next-amount mono">{{ sisa_angsuran|rupiah }}</span>
+              <span class="loan-next-amount mono" data-priv>{{ sisa_angsuran|rupiah }}</span>
             </div>
             <form method="post" action="/cicilan/{{ i.id }}/pay" class="form form-inline loan-next-form">
               {{ ref_field('installment_pay_' ~ i.id) }}
               <div class="field-row">
                 <div class="field">
                   <label for="bayar-{{ i.id }}">Jumlah dibayar (rupiah)</label>
-                  <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" value="{{ sisa_angsuran|rupiah_int }}" autocomplete="off" required>
+                  <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" data-priv-input value="{{ sisa_angsuran|rupiah_int }}" autocomplete="off" required>
                   <input type="hidden" id="bayar-cents-{{ i.id }}" name="jumlah_cents" value="{{ sisa_angsuran }}"></div>
                 </div>
                 <div class="field">
@@ -193,7 +193,7 @@
                     <strong>Angsuran ke-{{ i.no }}</strong>
                     <small class="mono">Jatuh tempo {{ i.jatuh_tempo }}</small>
                   </span>
-                  <span class="inst-amount mono">{{ i.jumlah_cents|rupiah }}</span>
+                  <span class="inst-amount mono" data-priv>{{ i.jumlah_cents|rupiah }}</span>
                   <span class="inst-status">
                     {% if i.lunas %}{{ badge('Lunas', 'in') }}
                     {% elif (i.paid_cents|int) > 0 %}{{ badge('Sebagian', 'warn') }}
@@ -209,7 +209,7 @@
                         <div class="field-row">
                           <div class="field">
                             <label for="bayar-{{ i.id }}">Jumlah dibayar (rupiah)</label>
-                            <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" value="{{ ((i.jumlah_cents|int) - (i.paid_cents|int))|rupiah_int }}" autocomplete="off" required>
+                            <div class="input-prefix"><span>Rp</span><input id="bayar-{{ i.id }}" type="text" inputmode="numeric" data-money="bayar-cents-{{ i.id }}" data-priv-input value="{{ ((i.jumlah_cents|int) - (i.paid_cents|int))|rupiah_int }}" autocomplete="off" required>
                             <input type="hidden" id="bayar-cents-{{ i.id }}" name="jumlah_cents" value="{{ (i.jumlah_cents|int) - (i.paid_cents|int) }}"></div>
                           </div>
                           <div class="field">

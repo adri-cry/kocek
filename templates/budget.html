@@ -27,16 +27,16 @@
       <div>
         <small class="muted">Aman dibelanjakan hari ini</small>
         <strong class="mono {% if insights.sisa_hari_ini_cents < 0 %}text-coral{% else %}text-lime{% endif %}">
-          {% if insights.sisa_hari_ini_cents >= 0 %}{{ insights.sisa_hari_ini_cents|rupiah }}{% else %}Lewat {{ (insights.sisa_hari_ini_cents * -1)|rupiah }}{% endif %}
+          {% if insights.sisa_hari_ini_cents >= 0 %}<span data-priv>{{ insights.sisa_hari_ini_cents|rupiah }}</span>{% else %}Lewat <span data-priv>{{ (insights.sisa_hari_ini_cents * -1)|rupiah }}</span>{% endif %}
         </strong>
       </div>
       <div>
         <small class="muted">Jatah harian ideal</small>
-        <strong class="mono">{{ insights.jatah_harian_cents|rupiah }}/hari</strong>
+        <strong class="mono"><span data-priv>{{ insights.jatah_harian_cents|rupiah }}</span>/hari</strong>
       </div>
       <div>
         <small class="muted">Terpakai siklus ini</small>
-        <strong class="mono">{{ insights.keluar_siklus_cents|rupiah }} <span class="muted">/ {{ insights.batas_siklus_cents|rupiah_short }}</span></strong>
+        <strong class="mono"><span data-priv>{{ insights.keluar_siklus_cents|rupiah }}</span> <span class="muted">/ <span data-priv="short">{{ insights.batas_siklus_cents|rupiah_short }}</span></span></strong>
       </div>
     </div>
   </div>
@@ -46,7 +46,7 @@
   <div class="card-head">
     <div>
       <h2>Alokasi 50 / 30 / 20 siklus berjalan</h2>
-      <small class="muted">Acuan penghasilan periode ini: <strong class="mono">{{ insights.rule_503020.patokan_cents|rupiah }}</strong></small>
+      <small class="muted">Acuan penghasilan periode ini: <strong class="mono" data-priv>{{ insights.rule_503020.patokan_cents|rupiah }}</strong></small>
     </div>
     <a class="text-link text-link-sm" href="/kategori">Atur pengelompokan kategori</a>
   </div>
@@ -56,7 +56,7 @@
         <strong>50% Kebutuhan pokok</strong>
         <span class="mono {% if insights.rule_503020.kebutuhan_cents > insights.rule_503020.kebutuhan_target_cents %}text-coral{% else %}text-lime{% endif %}">{{ insights.rule_503020.kebutuhan_pct }}%</span>
       </div>
-      <p class="rule-nums mono">{{ insights.rule_503020.kebutuhan_cents|rupiah }} <span>/ target {{ insights.rule_503020.kebutuhan_target_cents|rupiah }}</span></p>
+      <p class="rule-nums mono"><span data-priv>{{ insights.rule_503020.kebutuhan_cents|rupiah }}</span> <span>/ target <span data-priv>{{ insights.rule_503020.kebutuhan_target_cents|rupiah }}</span></span></p>
       {{ progress(insights.rule_503020.kebutuhan_cents, insights.rule_503020.kebutuhan_target_cents, '#ff7a68' if insights.rule_503020.kebutuhan_cents > insights.rule_503020.kebutuhan_target_cents else '#c8f169') }}
     </div>
 
@@ -65,7 +65,7 @@
         <strong>30% Keinginan & gaya hidup</strong>
         <span class="mono {% if insights.rule_503020.keinginan_cents > insights.rule_503020.keinginan_target_cents %}text-coral{% else %}text-lime{% endif %}">{{ insights.rule_503020.keinginan_pct }}%</span>
       </div>
-      <p class="rule-nums mono">{{ insights.rule_503020.keinginan_cents|rupiah }} <span>/ target {{ insights.rule_503020.keinginan_target_cents|rupiah }}</span></p>
+      <p class="rule-nums mono"><span data-priv>{{ insights.rule_503020.keinginan_cents|rupiah }}</span> <span>/ target <span data-priv>{{ insights.rule_503020.keinginan_target_cents|rupiah }}</span></span></p>
       {{ progress(insights.rule_503020.keinginan_cents, insights.rule_503020.keinginan_target_cents, '#ff7a68' if insights.rule_503020.keinginan_cents > insights.rule_503020.keinginan_target_cents else '#f0b64b') }}
     </div>
 
@@ -74,7 +74,7 @@
         <strong>20% Tabungan & cicilan</strong>
         <span class="mono {% if insights.rule_503020.tabungan_cents >= insights.rule_503020.tabungan_target_cents %}text-lime{% else %}warn-text{% endif %}">{{ insights.rule_503020.tabungan_pct }}%</span>
       </div>
-      <p class="rule-nums mono">{{ insights.rule_503020.tabungan_cents|rupiah }} <span>/ target {{ insights.rule_503020.tabungan_target_cents|rupiah }}</span></p>
+      <p class="rule-nums mono"><span data-priv>{{ insights.rule_503020.tabungan_cents|rupiah }}</span> <span>/ target <span data-priv>{{ insights.rule_503020.tabungan_target_cents|rupiah }}</span></span></p>
       {{ progress(insights.rule_503020.tabungan_cents, insights.rule_503020.tabungan_target_cents, '#c8f169') }}
     </div>
   </div>
@@ -84,15 +84,15 @@
 <section class="strip-stats mt" aria-label="Ringkasan anggaran bulan ini">
   <div class="strip">
     <span class="kicker">Patokan gaji <a class="text-link text-link-sm" href="/settings">ubah</a></span>
-    <strong>{{ gaji_cents|default(0)|rupiah }}</strong>
+    <strong data-priv>{{ gaji_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="strip">
     <span class="kicker">Total dianggarkan ({{ bulan|bulan_label }})</span>
-    <strong>{{ total_limit_cents|default(0)|rupiah }}</strong>
+    <strong data-priv>{{ total_limit_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="strip">
     <span class="kicker">Terpakai ({{ bulan|bulan_label }})</span>
-    <strong class="{% if (total_terpakai_cents|default(0)) > (total_limit_cents|default(0)) and (total_limit_cents|default(0)) > 0 %}text-coral{% endif %}">{{ total_terpakai_cents|default(0)|rupiah }}</strong>
+    <strong class="{% if (total_terpakai_cents|default(0)) > (total_limit_cents|default(0)) and (total_limit_cents|default(0)) > 0 %}text-coral{% endif %}" data-priv>{{ total_terpakai_cents|default(0)|rupiah }}</strong>
   </div>
 </section>
 
@@ -139,12 +139,12 @@
           </form>
         </div>
         <div class="budget-numbers">
-          <strong>{{ b.terpakai_cents|rupiah }}</strong>
-          <span>dari batas {{ b.limit_cents|rupiah }}</span>
+          <strong data-priv>{{ b.terpakai_cents|rupiah }}</strong>
+          <span>dari batas <span data-priv>{{ b.limit_cents|rupiah }}</span></span>
         </div>
         {{ progress(b.terpakai_cents, b.limit_cents, bar_color) }}
         <p class="budget-foot {% if sisa < 0 %}text-coral{% endif %}">
-          {% if sisa < 0 %}{{ ico('alert') }} Melebihi batas {{ (sisa * -1)|rupiah }}{% else %}{{ ico('check') }} Sisa {{ sisa|rupiah }}{% endif %}
+          {% if sisa < 0 %}{{ ico('alert') }} Melebihi batas <span data-priv>{{ (sisa * -1)|rupiah }}</span>{% else %}{{ ico('check') }} Sisa <span data-priv>{{ sisa|rupiah }}</span>{% endif %}
         </p>
       </article>
     {% else %}

@@ -56,7 +56,7 @@
                     <label for="ij-{{ d.id }}">Nominal</label>
                     <div class="input-prefix">
                       <span>Rp</span>
-                      <input id="ij-{{ d.id }}" type="text" inputmode="numeric" data-money="ijc-{{ d.id }}" value="{{ d.jumlah_cents|rupiah_int }}" autocomplete="off" required>
+                      <input id="ij-{{ d.id }}" type="text" inputmode="numeric" data-money="ijc-{{ d.id }}" data-priv-input value="{{ d.jumlah_cents|rupiah_int }}" autocomplete="off" required>
                       <input type="hidden" id="ijc-{{ d.id }}" name="jumlah_cents" value="{{ d.jumlah_cents }}">
                     </div>
                   </div>
@@ -65,9 +65,9 @@
                 <div class="field-row">
                   <div class="field">
                     <label for="ia-{{ d.id }}">Akun</label>
-                    <select id="ia-{{ d.id }}" name="akun_id" required>
+                    <select id="ia-{{ d.id }}" name="akun_id" required data-priv-select>
                       {% for a in akun|default([]) %}
-                        <option value="{{ a.id }}"{% if d.akun_id and d.akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
+                        <option value="{{ a.id }}" data-priv-opt="{{ a.nama }}"{% if d.akun_id and d.akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
                       {% endfor %}
                     </select>
                   </div>

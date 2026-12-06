@@ -52,7 +52,7 @@
                 <input type="hidden" name="catatan" value="{{ m.draft.catatan|default('') }}">
                 <div class="ai-draft-head">
                   {{ badge(kind_label(m.draft.kind|default('pengeluaran')), 'in' if m.draft.kind == 'pemasukan' else 'out') }}
-                  <strong class="mono">{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
+                  <strong class="mono" data-priv>{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
                 </div>
                 <p class="ai-draft-meta">{{ m.draft.catatan|default('Tanpa catatan') }} · <span class="mono">{{ m.draft.tanggal|default(today) }}</span></p>
                 <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Konfirmasi simpan</button>

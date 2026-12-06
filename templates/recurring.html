@@ -83,7 +83,7 @@
                 <td class="col-hide-mobile">{{ badge(kind_label(r.kind), 'in' if r.kind == 'pemasukan' else 'out') }}</td>
                 <td class="mono nowrap col-hide-mobile">{{ r.next_due_date }}</td>
                 <td class="muted col-hide-mobile">{{ r.nama_akun|default('Tanpa akun') }}</td>
-                <td class="right mono col-amount {% if r.kind == 'pemasukan' %}text-lime{% else %}text-coral{% endif %}">
+                <td class="right mono col-amount {% if r.kind == 'pemasukan' %}text-lime{% else %}text-coral{% endif %}" data-priv>
                   {% if r.kind == 'pemasukan' %}+{% else %}-{% endif %}{{ r.jumlah_cents|rupiah }}
                 </td>
                 <td class="right col-actions">

@@ -34,9 +34,9 @@
 {% macro akun_field(id, daftar, required=false) -%}
 <div class="field">
   <label for="{{ id }}">Akun{% if not required %} <span class="opt">opsional</span>{% endif %}</label>
-  <select id="{{ id }}" name="akun_id"{% if required %} required{% endif %}>
+  <select id="{{ id }}" name="akun_id"{% if required %} required{% endif %} data-priv-select>
     <option value="">{% if required %}Pilih akun{% else %}Otomatis (akun utama){% endif %}</option>
-    {% for a in daftar %}<option value="{{ a.id }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
+    {% for a in daftar %}<option value="{{ a.id }}" data-priv-opt="{{ a.nama }}">{{ a.nama }} ({{ a.saldo_cents|rupiah }})</option>{% endfor %}
   </select>
   {% if daftar|length == 0 %}
     <p class="hint">Belum ada akun. <a class="text-link" href="/akun">Buat akun dulu</a> agar saldo tercatat otomatis.</p>
@@ -66,9 +66,9 @@
     {% set padj = (adj_abs / maks * 100)|round(1) %}
     <div class="bar-group">
       <div class="bar-pair">
-        <div class="bar bar-in" style="height:{{ pin }}%" role="img" aria-label="Pemasukan {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pemasukan_cents|rupiah }}"><span class="bar-tip">{{ r.pemasukan_cents|rupiah_short }}</span></div>
-        <div class="bar bar-out" style="height:{{ pout }}%" role="img" aria-label="Pengeluaran {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pengeluaran_cents|rupiah }}"><span class="bar-tip">{{ r.pengeluaran_cents|rupiah_short }}</span></div>
-        <div class="bar bar-adj" style="height:{{ padj|round(1) }}%" role="img" aria-label="Penyesuaian {{ r.label|default(r.bulan|bulan_label) }}: {{ r.penyesuaian_cents|default(0)|rupiah }}"><span class="bar-tip">{{ r.penyesuaian_cents|default(0)|rupiah_short }}</span></div>
+        <div class="bar bar-in" style="height:{{ pin }}%" role="img" aria-label="Pemasukan {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pemasukan_cents|rupiah }}"><span class="bar-tip" data-priv="short">{{ r.pemasukan_cents|rupiah_short }}</span></div>
+        <div class="bar bar-out" style="height:{{ pout }}%" role="img" aria-label="Pengeluaran {{ r.label|default(r.bulan|bulan_label) }}: {{ r.pengeluaran_cents|rupiah }}"><span class="bar-tip" data-priv="short">{{ r.pengeluaran_cents|rupiah_short }}</span></div>
+        <div class="bar bar-adj" style="height:{{ padj|round(1) }}%" role="img" aria-label="Penyesuaian {{ r.label|default(r.bulan|bulan_label) }}: {{ r.penyesuaian_cents|default(0)|rupiah }}"><span class="bar-tip" data-priv="short">{{ r.penyesuaian_cents|default(0)|rupiah_short }}</span></div>
       </div>
       <span class="bar-caption">{{ r.label|default(r.bulan|bulan_label) }}</span>
     </div>
@@ -98,13 +98,13 @@
           <circle cx="50" cy="50" r="40" class="donut-slice" pathLength="100"
                   stroke="{{ c.warna|default('#c8f169') }}"
                   stroke-dasharray="{{ pct|round(2) }} {{ 100 - (pct|round(2)) }}"
-                  stroke-dashoffset="{{ -(acc.v|round(2)) }}"><title>{{ c.nama }}: {{ c.jumlah_cents|rupiah }}</title></circle>
+                  stroke-dashoffset="{{ -(acc.v|round(2)) }}"><title data-priv data-priv-prefix="{{ c.nama }}: ">{{ c.nama }}: {{ c.jumlah_cents|rupiah }}</title></circle>
           {% set acc.v = acc.v + pct %}
         {% endfor %}
       {% endif %}
     </svg>
     <div class="donut-center">
-      <span class="donut-total">{{ total|rupiah_short }}</span>
+      <span class="donut-total" data-priv="short">{{ total|rupiah_short }}</span>
       <span class="donut-label">total keluar</span>
     </div>
   </div>
@@ -114,7 +114,7 @@
       <li>
         <span class="dot" style="background:{{ c.warna|default('#c8f169') }}"></span>
         <span class="donut-name">{{ c.nama }}</span>
-        <span class="donut-val">{{ c.jumlah_cents|rupiah }} <em>{{ pct|int }}%</em></span>
+        <span class="donut-val"><span data-priv>{{ c.jumlah_cents|rupiah }}</span> <em>{{ pct|int }}%</em></span>
       </li>
     {% else %}
       <li class="muted">Belum ada pengeluaran di bulan ini.</li>

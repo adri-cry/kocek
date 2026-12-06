@@ -18,6 +18,7 @@
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <title>{% block title %}Beranda{% endblock %} · Kocek</title>
+  <script>try{if(localStorage.getItem('kocek_hide_saldo')==='1')document.documentElement.classList.add('is-priv')}catch(e){}</script>
   <link rel="stylesheet" href="/static/app.css?v={{ static_v }}">
   <script src="/static/app.js?v={{ static_v }}" defer></script>
 </head>
@@ -103,6 +104,10 @@
             <a href="/inbox" class="month-chip inbox-chip" title="Draf menunggu konfirmasi">{{ ico('inbox') }} <span>{{ inbox_count }} draf</span></a>
           {% endif %}
           <a href="/kalender?bulan={{ bulan }}" class="month-chip" title="Buka kalender keuangan">{{ ico('calendar') }} <span>{{ bulan|bulan_label }} {{ tahun }}</span></a>
+          <button type="button" class="icon-btn priv-toggle" data-priv-toggle aria-label="Sembunyikan saldo" aria-pressed="false" title="Sembunyikan saldo">
+            <span class="priv-ico-show">{{ ico('eye') }}</span>
+            <span class="priv-ico-hide">{{ ico('eye-off') }}</span>
+          </button>
           <button type="button" class="btn btn-sm btn-accent top-add" data-quick-open aria-label="Catat transaksi kilat">{{ ico('bolt') }} <span>Catat kilat</span> <kbd class="kbd-hint">N</kbd></button>
           <span class="avatar avatar-top" aria-hidden="true">{{ (user.nama|default('?'))|first|upper }}</span>
         </div>
@@ -212,10 +217,10 @@
         <div class="field-row">
           <div class="field">
             <label for="q-akun">Akun</label>
-            <select id="q-akun" name="akun_id" required>
+            <select id="q-akun" name="akun_id" required data-priv-select>
               {% if quick_akun is defined and quick_akun|length > 0 %}
                 {% for a in quick_akun %}
-                  <option value="{{ a.id }}"{% if quick_default_akun_id and quick_default_akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
+                  <option value="{{ a.id }}" data-priv-opt="{{ a.nama }}"{% if quick_default_akun_id and quick_default_akun_id == a.id %} selected{% endif %}>{{ a.nama }} ({{ a.saldo_cents|rupiah_short }})</option>
                 {% endfor %}
               {% else %}
                 <option value="">Belum ada akun</option>

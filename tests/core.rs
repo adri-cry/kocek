@@ -463,10 +463,18 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     let _ = render(&state, "login.html", serde_json::Map::new()).unwrap();
 
     // 10. Regression checks for audit fixes
-    // 10a. Security headers present on HTML responses
+    // 10a. Security headers & privacy toggle markup present on HTML responses
     let (code, head, dash_body) = http_call(port, "GET", "/", Some(&cookie), None).await;
     assert_eq!(code, 200);
     assert!(dash_body.contains("/static/app.css?v="), "app.css harus punya query versi cache-busting");
+    assert!(dash_body.contains("data-priv-toggle"), "tombol sembunyikan saldo harus tampil");
+    assert!(dash_body.contains("kocek_hide_saldo"), "skrip anti-flash privasi harus ada di head");
+    assert!(dash_body.contains("i-eye") && dash_body.contains("i-eye-off"), "ikon mata privasi harus dimuat");
+    assert!(dash_body.contains("data-live-saldo data-priv"), "saldo utama harus bertanda data-priv");
+    let (_, _, akun_body) = http_call(port, "GET", "/akun", Some(&cookie), None).await;
+    assert!(akun_body.contains("account-saldo\" data-priv"), "saldo kartu akun harus bertanda data-priv");
+    let (_, _, set_priv_body) = http_call(port, "GET", "/settings", Some(&cookie), None).await;
+    assert!(set_priv_body.contains("data-priv-input"), "input gaji harus bertanda data-priv-input");
     let head_lc = head.to_ascii_lowercase();
     assert!(head_lc.contains("x-content-type-options: nosniff"));
     assert!(head_lc.contains("x-frame-options: deny"));

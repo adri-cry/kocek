@@ -131,11 +131,64 @@ if ('serviceWorker' in navigator) {
     }, 2600);
   }
 
+  var PRIV_KEY = 'kocek_hide_saldo';
+
+  function isPrivOn() {
+    try { return localStorage.getItem(PRIV_KEY) === '1'; }
+    catch (e) { return document.documentElement.classList.contains('is-priv'); }
+  }
+
+  function maskPrivInput(input, hide) {
+    if (hide) {
+      if (document.activeElement === input || !input.value || input.dataset.privMasked === '1') return;
+      input.dataset.privRaw = input.value;
+      input.dataset.privMasked = '1';
+      input.value = '••••••';
+    } else if (input.dataset.privMasked === '1') {
+      input.value = input.dataset.privRaw || '';
+      delete input.dataset.privMasked;
+      delete input.dataset.privRaw;
+    }
+  }
+
+  function applyPrivacy(hide) {
+    document.documentElement.classList.toggle('is-priv', hide);
+    document.querySelectorAll('[data-priv-toggle]').forEach(function (btn) {
+      var label = hide ? 'Tampilkan saldo' : 'Sembunyikan saldo';
+      btn.setAttribute('aria-pressed', hide ? 'true' : 'false');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    });
+    document.querySelectorAll('[data-priv]').forEach(function (el) {
+      if (el.dataset.privRaw === undefined) el.dataset.privRaw = el.textContent;
+      if (hide) {
+        var mask = el.getAttribute('data-priv') === 'short' ? '••••' : 'Rp ••••••';
+        var prefix = el.getAttribute('data-priv-prefix') || '';
+        el.textContent = prefix + mask;
+      } else {
+        el.textContent = el.dataset.privRaw;
+      }
+      el.setAttribute('data-priv-ready', '1');
+    });
+    document.querySelectorAll('[data-priv-select]').forEach(function (sel) {
+      sel.querySelectorAll('option[data-priv-opt]').forEach(function (opt) {
+        if (opt.dataset.privRaw === undefined) opt.dataset.privRaw = opt.textContent;
+        opt.textContent = hide ? (opt.getAttribute('data-priv-opt') + ' (••••)') : opt.dataset.privRaw;
+      });
+      sel.setAttribute('data-priv-ready', '1');
+    });
+    document.querySelectorAll('[data-priv-input]').forEach(function (input) {
+      maskPrivInput(input, hide);
+      input.setAttribute('data-priv-ready', '1');
+    });
+  }
+
   siap(function () {
     isiRefKeys();
 
     window.addEventListener('pageshow', function (ev) {
       if (ev.persisted) isiRefKeys();
+      applyPrivacy(isPrivOn());
     });
 
     /* Input rupiah standar: sinkron ke field cents tersembunyi. */
@@ -143,7 +196,10 @@ if ('serviceWorker' in navigator) {
       var hidden = document.getElementById(input.getAttribute('data-money'));
       if (!hidden) return;
 
-      function sinkron() { hidden.value = cents(input.value); }
+      function sinkron() {
+        if (input.dataset.privMasked === '1') return;
+        hidden.value = cents(input.value);
+      }
 
       function rapikan() {
         var teks = String(input.value || '').trim();
@@ -160,6 +216,22 @@ if ('serviceWorker' in navigator) {
       if (input.form) input.form.addEventListener('submit', sinkron);
       if (input.value) rapikan(); else sinkron();
     });
+
+    document.querySelectorAll('[data-priv-input]').forEach(function (input) {
+      input.addEventListener('focus', function () { maskPrivInput(input, false); });
+      input.addEventListener('blur', function () { if (isPrivOn()) maskPrivInput(input, true); });
+    });
+    document.querySelectorAll('[data-priv-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = !isPrivOn();
+        try { localStorage.setItem(PRIV_KEY, next ? '1' : '0'); } catch (e) {}
+        applyPrivacy(next);
+      });
+    });
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === PRIV_KEY) applyPrivacy(ev.newValue === '1');
+    });
+    applyPrivacy(isPrivOn());
 
     /* Form halaman transaksi penuh: buka akun tujuan saat transfer. */
     var kindSel = document.getElementById('kind');
@@ -669,11 +741,12 @@ if ('serviceWorker' in navigator) {
             }
             if (data.saldo_rupiah) {
               document.querySelectorAll('[data-live-saldo]').forEach(function (el) {
-                el.textContent = data.saldo_rupiah;
+                el.setAttribute('data-priv-raw', data.saldo_rupiah);
+                if (!isPrivOn()) el.textContent = data.saldo_rupiah;
               });
             }
             closeQuickModal();
-            showToast(data.message || 'Transaksi tersimpan.');
+            showToast(isPrivOn() ? 'Transaksi tersimpan.' : (data.message || 'Transaksi tersimpan.'));
             var p = window.location.pathname;
             if (p === '/' || p === '/transaksi' || p === '/kalender' || p.indexOf('/akun') === 0 || p === '/budget' || p === '/laporan') {
               setTimeout(function () { window.location.reload(); }, 380);

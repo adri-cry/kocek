@@ -30,7 +30,7 @@
       <div class="field-row">
         <div class="field">
           <label for="gaji">Patokan gaji bulanan</label>
-          <div class="input-prefix"><span>Rp</span><input id="gaji" type="text" inputmode="numeric" data-money="gaji-cents" value="{{ settings.gaji_cents|default(0)|rupiah_int }}" autocomplete="off" required>
+          <div class="input-prefix"><span>Rp</span><input id="gaji" type="text" inputmode="numeric" data-money="gaji-cents" data-priv-input value="{{ settings.gaji_cents|default(0)|rupiah_int }}" autocomplete="off" required>
           <input type="hidden" id="gaji-cents" name="gaji_cents" value="{{ settings.gaji_cents|default(0) }}"></div>
         </div>
         <div class="field">

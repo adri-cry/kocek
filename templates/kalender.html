@@ -23,11 +23,11 @@
 <section class="report-stats" aria-label="Ringkasan kalender bulan ini">
   <div class="report-stat">
     <span class="kicker">Pemasukan ({{ bulan|bulan_label }})</span>
-    <strong class="text-lime">{{ total_masuk_cents|default(0)|rupiah }}</strong>
+    <strong class="text-lime" data-priv>{{ total_masuk_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Pengeluaran ({{ bulan|bulan_label }})</span>
-    <strong class="text-coral">{{ total_keluar_cents|default(0)|rupiah }}</strong>
+    <strong class="text-coral" data-priv>{{ total_keluar_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Hari aktif transaksi</span>
@@ -35,7 +35,7 @@
   </div>
   <div class="report-stat report-stat-net">
     <span class="kicker">Rata-rata keluar / hari aktif</span>
-    <strong>{{ rata_keluar_cents|default(0)|rupiah }}</strong>
+    <strong data-priv>{{ rata_keluar_cents|default(0)|rupiah }}</strong>
   </div>
 </section>
 
@@ -73,8 +73,8 @@
               {% if cell.tx_count > 0 %}<span class="cal-count mono">{{ cell.tx_count }}x</span>{% endif %}
             </div>
             <div class="cal-day-vals">
-              {% if cell.masuk_cents > 0 %}<span class="cal-in mono">+{{ cell.masuk_cents|rupiah_short }}</span>{% endif %}
-              {% if cell.keluar_cents > 0 %}<span class="cal-out mono">-{{ cell.keluar_cents|rupiah_short }}</span>{% endif %}
+              {% if cell.masuk_cents > 0 %}<span class="cal-in mono" data-priv="short">+{{ cell.masuk_cents|rupiah_short }}</span>{% endif %}
+              {% if cell.keluar_cents > 0 %}<span class="cal-out mono" data-priv="short">-{{ cell.keluar_cents|rupiah_short }}</span>{% endif %}
             </div>
           </a>
         {% endif %}
@@ -91,8 +91,8 @@
     </div>
 
     <div class="hero-flow">
-      <span class="flow flow-in">Masuk {{ sel_masuk_cents|default(0)|rupiah }}</span>
-      <span class="flow flow-out">Keluar {{ sel_keluar_cents|default(0)|rupiah }}</span>
+      <span class="flow flow-in">Masuk <span data-priv>{{ sel_masuk_cents|default(0)|rupiah }}</span></span>
+      <span class="flow flow-out">Keluar <span data-priv>{{ sel_keluar_cents|default(0)|rupiah }}</span></span>
     </div>
 
     {% if day_tx is defined and day_tx|length > 0 %}
@@ -105,7 +105,7 @@
               <small>{{ t.kategori if t.kategori else kind_label(t.kind) }} · {{ t.nama_akun }}{% if t.nama_tujuan %} · ke {{ t.nama_tujuan }}{% endif %}</small>
             </div>
             <div class="day-tx-right">
-              <span class="mono day-tx-amt {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}">
+              <span class="mono day-tx-amt {% if t.kind == 'pemasukan' or (t.kind == 'penyesuaian' and t.jumlah_cents > 0) %}text-lime{% elif t.kind == 'pengeluaran' or (t.kind == 'penyesuaian' and t.jumlah_cents < 0) %}text-coral{% endif %}" data-priv>
                 {% if t.kind == 'pemasukan' %}+{% elif t.kind == 'pengeluaran' %}-{% endif %}{{ t.jumlah_cents|rupiah }}
               </span>
               <div class="row-actions">

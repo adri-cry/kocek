@@ -20,8 +20,8 @@
 </header>
 
 <section class="strip-stats" aria-label="Ringkasan piutang">
-  <div class="strip"><span class="kicker">Total piutang</span><strong>{{ sum.total|rupiah }}</strong></div>
-  <div class="strip"><span class="kicker">Belum kembali</span><strong class="text-coral">{{ sum.sisa|rupiah }}</strong></div>
+  <div class="strip"><span class="kicker">Total piutang</span><strong data-priv>{{ sum.total|rupiah }}</strong></div>
+  <div class="strip"><span class="kicker">Belum kembali</span><strong class="text-coral" data-priv>{{ sum.sisa|rupiah }}</strong></div>
   <div class="strip"><span class="kicker">Sudah lunas</span><strong class="text-lime">{{ sum.lunas }} orang</strong></div>
 </section>
 
@@ -71,10 +71,10 @@
           {% elif (p.dibayar_cents|int) > 0 %}{{ badge('Sebagian', 'warn') }}
           {% else %}{{ badge('Belum bayar', 'out') }}{% endif %}
         </div>
-        <p class="piutang-amount">{{ p.jumlah_cents|rupiah }}</p>
+        <p class="piutang-amount" data-priv>{{ p.jumlah_cents|rupiah }}</p>
         <div class="piutang-progress">
           {{ progress(p.dibayar_cents, p.jumlah_cents, '#c8f169') }}
-          <span class="muted">{{ p.dibayar_cents|rupiah }} kembali</span>
+          <span class="muted"><span data-priv>{{ p.dibayar_cents|rupiah }}</span> kembali</span>
         </div>
         {% if p.janji_kembali %}<p class="piutang-note">{{ ico('calendar') }} Janji kembali: {{ p.janji_kembali }}</p>{% endif %}
         <div class="piutang-actions">
@@ -85,7 +85,7 @@
                 {{ ref_field('piutang_pay_' ~ p.id) }}
                 <div class="field">
                   <label for="bayar-p-{{ p.id }}">Jumlah diterima (rupiah)</label>
-                  <div class="input-prefix"><span>Rp</span><input id="bayar-p-{{ p.id }}" type="text" inputmode="numeric" data-money="bayar-p-cents-{{ p.id }}" value="{{ sisa|rupiah_int }}" autocomplete="off" required>
+                  <div class="input-prefix"><span>Rp</span><input id="bayar-p-{{ p.id }}" type="text" inputmode="numeric" data-money="bayar-p-cents-{{ p.id }}" data-priv-input value="{{ sisa|rupiah_int }}" autocomplete="off" required>
                   <input type="hidden" id="bayar-p-cents-{{ p.id }}" name="jumlah_cents" value="{{ sisa }}"></div>
                 </div>
                 {{ akun_field('bayar-p-akun-' ~ p.id, akun|default([])) }}

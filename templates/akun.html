@@ -8,7 +8,7 @@
 <header class="page-head">
   <div>
     <h1>Akun & Saldo</h1>
-    <p class="lede">Kelola rekening bank, dompet digital, dan kas tunai. Total saldo: <strong class="mono">{{ total_saldo_cents|default(0)|rupiah }}</strong></p>
+    <p class="lede">Kelola rekening bank, dompet digital, dan kas tunai. Total saldo: <strong class="mono" data-priv>{{ total_saldo_cents|default(0)|rupiah }}</strong></p>
   </div>
 </header>
 
@@ -20,7 +20,7 @@
         <a class="text-link" href="/akun/{{ a.id }}">Lihat mutasi</a>
       </div>
       <h2>{{ a.nama }}</h2>
-      <p class="account-saldo">{{ a.saldo_cents|rupiah }}</p>
+      <p class="account-saldo" data-priv>{{ a.saldo_cents|rupiah }}</p>
       <div class="account-actions">
         <details class="disclose">
           <summary>{{ ico('edit') }} Samakan saldo asli</summary>
@@ -29,7 +29,7 @@
             <input type="hidden" name="mode" value="target">
             <div class="field">
               <label for="adj-{{ a.id }}">Saldo asli di rekening/dompet sekarang</label>
-              <div class="input-prefix"><span>Rp</span><input id="adj-{{ a.id }}" type="text" inputmode="numeric" data-money="adj-cents-{{ a.id }}" value="{{ a.saldo_cents|rupiah_int }}" autocomplete="off" required>
+              <div class="input-prefix"><span>Rp</span><input id="adj-{{ a.id }}" type="text" inputmode="numeric" data-money="adj-cents-{{ a.id }}" data-priv-input value="{{ a.saldo_cents|rupiah_int }}" autocomplete="off" required>
               <input type="hidden" id="adj-cents-{{ a.id }}" name="target_cents" value="{{ a.saldo_cents }}"></div>
               <p class="hint">Ketik angka saldo akhir saat ini. Selisihnya dihitung otomatis.</p>
             </div>
@@ -96,7 +96,7 @@
                 </td>
                 <td class="muted col-hide-mobile">{{ m.nama_akun|default('Tanpa akun') }}</td>
                 <td class="col-hide-mobile">{{ badge(kind_label(m.kind), 'in' if m.kind == 'pemasukan' else ('out' if m.kind == 'pengeluaran' else 'net')) }}</td>
-                <td class="right mono col-amount {% if m.kind == 'pemasukan' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) > 0) %}text-lime{% elif m.kind == 'pengeluaran' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) < 0) %}text-coral{% endif %}">
+                <td class="right mono col-amount {% if m.kind == 'pemasukan' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) > 0) %}text-lime{% elif m.kind == 'pengeluaran' or (m.kind == 'penyesuaian' and m.jumlah_cents|default(0) < 0) %}text-coral{% endif %}" data-priv>
                   {% if m.kind == 'pemasukan' %}+{% elif m.kind == 'pengeluaran' %}-{% endif %}{{ m.jumlah_cents|rupiah }}
                 </td>
               </tr>

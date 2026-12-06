@@ -22,19 +22,19 @@
 <section class="report-stats" aria-label="Ringkasan periode">
   <div class="report-stat">
     <span class="kicker">Pemasukan</span>
-    <strong class="text-lime">{{ ringkasan.pemasukan_cents|default(0)|rupiah }}</strong>
+    <strong class="text-lime" data-priv>{{ ringkasan.pemasukan_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Pengeluaran</span>
-    <strong class="text-coral">{{ ringkasan.pengeluaran_cents|default(0)|rupiah }}</strong>
+    <strong class="text-coral" data-priv>{{ ringkasan.pengeluaran_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="report-stat">
     <span class="kicker">Penyesuaian</span>
-    <strong class="{% if (ringkasan.penyesuaian_cents|default(0)) < 0 %}text-coral{% elif (ringkasan.penyesuaian_cents|default(0)) > 0 %}text-lime{% endif %}">{{ ringkasan.penyesuaian_cents|default(0)|rupiah }}</strong>
+    <strong class="{% if (ringkasan.penyesuaian_cents|default(0)) < 0 %}text-coral{% elif (ringkasan.penyesuaian_cents|default(0)) > 0 %}text-lime{% endif %}" data-priv>{{ ringkasan.penyesuaian_cents|default(0)|rupiah }}</strong>
   </div>
   <div class="report-stat report-stat-net">
     <span class="kicker">Selisih bersih</span>
-    <strong class="{% if (ringkasan.net_cents|default(0)) < 0 %}text-coral{% else %}text-lime{% endif %}">{{ ringkasan.net_cents|default(0)|rupiah }}</strong>
+    <strong class="{% if (ringkasan.net_cents|default(0)) < 0 %}text-coral{% else %}text-lime{% endif %}" data-priv>{{ ringkasan.net_cents|default(0)|rupiah }}</strong>
   </div>
 </section>
 
@@ -62,7 +62,7 @@
             {% set pct = ((k.jumlah_cents|int) / tot.v * 100)|round(1) if tot.v > 0 else 0 %}
             <tr>
               <td><span class="dot" style="background:{{ k.warna|default('#c8f169') }};margin-right:6px"></span><strong>{{ k.nama }}</strong></td>
-              <td class="right mono">{{ k.jumlah_cents|rupiah }}</td>
+              <td class="right mono" data-priv>{{ k.jumlah_cents|rupiah }}</td>
               <td class="right mono muted">{{ pct }}%</td>
             </tr>
           {% endfor %}
