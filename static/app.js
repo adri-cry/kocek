@@ -413,6 +413,8 @@ if ('serviceWorker' in navigator) {
       setQuickKind('pengeluaran');
       qModal.hidden = false;
       lockScroll(true);
+      var qSheet = qModal.querySelector('.modal-sheet');
+      if (qSheet) { qSheet.scrollLeft = 0; qSheet.scrollTop = 0; }
       qModal.setAttribute('aria-hidden', 'false');
       requestAnimationFrame(function () { qModal.classList.add('is-open'); });
     }
@@ -1183,6 +1185,8 @@ if ('serviceWorker' in navigator) {
       isiRefKeys(eModal);
       eModal.hidden = false;
       lockScroll(true);
+      var eSheet = eModal.querySelector('.modal-sheet');
+      if (eSheet) { eSheet.scrollLeft = 0; eSheet.scrollTop = 0; }
       eModal.setAttribute('aria-hidden', 'false');
       requestAnimationFrame(function () { eModal.classList.add('is-open'); });
     }

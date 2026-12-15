@@ -456,7 +456,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .form { display: flex; flex-direction: column; gap: 13px; }
 .form-inline { gap: 11px; padding: 12px; margin-top: 8px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
 .field { min-width: 0; display: flex; flex-direction: column; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field label { margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .field input, .field select {
   width: 100%; min-width: 0; height: 44px;
@@ -775,7 +775,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 @media (max-width: 640px) {
   .hero-grid, .strip-stats, .report-stats { grid-template-columns: 1fr; }
   .card { padding: 16px; }
-  .field-row { grid-template-columns: 1fr; }
+  .field-row { grid-template-columns: minmax(0, 1fr); }
   .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
   .donut-legend { width: 100%; max-height: none; }
   .chart { height: 196px; }
@@ -857,7 +857,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .modal-backdrop.is-open { opacity: 1; }
 
 .modal-sheet {
-  width: min(500px, 100%); max-height: min(92vh, 820px); max-height: min(92svh, 820px); overflow-y: auto; overscroll-behavior: contain;
+  width: min(500px, 100%); max-height: min(92vh, 820px); max-height: min(92svh, 820px); overflow-y: auto; overflow-x: hidden; min-width: 0; overscroll-behavior: contain;
   padding: 20px;
   background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg);
   transform: translateY(14px) scale(.985);
@@ -881,8 +881,9 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 
 /* ---------- Kalkulator Numpad 3 Detik ---------- */
 .quick-form { display: flex; flex-direction: column; gap: 11px; }
+.quick-form > *, .quick-chips-block > * { min-width: 0; }
 .seg-tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
   padding: 4px; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line);
 }
 .seg-tab {
@@ -909,7 +910,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   font-variant-numeric: tabular-nums; letter-spacing: -.03em; color: var(--text);
 }
 
-.numpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.numpad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .np-key {
   display: grid; place-items: center; min-height: 46px;
   border: 1px solid var(--line); border-radius: var(--r-md);
@@ -1038,7 +1039,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 
 @media (max-width: 860px) {
   .filter-adv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-backdrop { align-items: flex-end; padding: 0; grid-template-columns: minmax(0, 1fr); }
   .modal-sheet {
     width: 100%; max-height: 92vh; max-height: 92dvh;
     border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0;
