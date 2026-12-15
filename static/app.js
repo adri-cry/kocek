@@ -275,6 +275,7 @@ if ('serviceWorker' in navigator) {
     var closeBtns = document.querySelectorAll('[data-menu-close]');
     function setMenu(open) {
       if (!sidebar || !backdrop) return;
+      lockScroll(open);
       sidebar.classList.toggle('is-open', open);
       backdrop.classList.toggle('is-open', open);
       if (toggleBtn) toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -396,6 +397,8 @@ if ('serviceWorker' in navigator) {
       });
     }
 
+    function lockScroll(on) { document.documentElement.classList.toggle('lock-scroll', on); }
+
     function openQuickModal(presetDate) {
       if (!qModal) return;
       setMenu(false);
@@ -409,6 +412,7 @@ if ('serviceWorker' in navigator) {
       isiRefKeys(qModal);
       setQuickKind('pengeluaran');
       qModal.hidden = false;
+      lockScroll(true);
       qModal.setAttribute('aria-hidden', 'false');
       requestAnimationFrame(function () { qModal.classList.add('is-open'); });
     }
@@ -418,7 +422,7 @@ if ('serviceWorker' in navigator) {
       if (stopQuickVoice) stopQuickVoice();
       qModal.classList.remove('is-open');
       qModal.setAttribute('aria-hidden', 'true');
-      setTimeout(function () { qModal.hidden = true; }, 180);
+      setTimeout(function () { qModal.hidden = true; lockScroll(false); }, 180);
     }
 
     document.querySelectorAll('[data-quick-open]').forEach(function (btn) {
@@ -1178,6 +1182,7 @@ if ('serviceWorker' in navigator) {
       syncEditKind();
       isiRefKeys(eModal);
       eModal.hidden = false;
+      lockScroll(true);
       eModal.setAttribute('aria-hidden', 'false');
       requestAnimationFrame(function () { eModal.classList.add('is-open'); });
     }
@@ -1186,7 +1191,7 @@ if ('serviceWorker' in navigator) {
       if (!eModal || eModal.hidden) return;
       eModal.classList.remove('is-open');
       eModal.setAttribute('aria-hidden', 'true');
-      setTimeout(function () { eModal.hidden = true; }, 180);
+      setTimeout(function () { eModal.hidden = true; lockScroll(false); }, 180);
     }
 
     document.querySelectorAll('[data-tx-edit]').forEach(function (btn) {

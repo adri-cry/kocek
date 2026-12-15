@@ -51,6 +51,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* overflow-x clip (bukan hidden) agar konten melebar tak menggeser halaman di HP; sticky tetap jalan */
 html { -webkit-text-size-adjust: 100%; overflow-x: clip; overscroll-behavior-y: none; touch-action: manipulation; }
+html.lock-scroll { overflow-y: hidden; }
 body {
   margin: 0;
   min-height: 100vh;
@@ -66,6 +67,9 @@ body {
 }
 img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* Reset appearance UA: tanpa ini Safari/Firefox memberi tombol & input gaya bawaan (putih/shadow) yang nabrak desain */
+button { appearance: none; -webkit-appearance: none; background: transparent; border: 0; cursor: pointer; }
+input:not([type="date"]):not([type="month"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="search"]), select, textarea { appearance: none; -webkit-appearance: none; }
 a { color: inherit; text-decoration: none; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
@@ -844,7 +848,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 
 /* ---------- Modal & Bottom Sheet ---------- */
 .modal-backdrop {
-  position: fixed; inset: 0; z-index: 60;
+  position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh;
   display: grid; place-items: center; padding: 16px;
   background: rgba(8, 10, 9, .82);
   opacity: 0; transition: opacity .18s ease;
@@ -853,7 +857,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .modal-backdrop.is-open { opacity: 1; }
 
 .modal-sheet {
-  width: min(500px, 100%); max-height: min(92vh, 820px); max-height: min(92svh, 820px); overflow-y: auto;
+  width: min(500px, 100%); max-height: min(92vh, 820px); max-height: min(92svh, 820px); overflow-y: auto; overscroll-behavior: contain;
   padding: 20px;
   background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-lg);
   transform: translateY(14px) scale(.985);
@@ -1036,7 +1040,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   .filter-adv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modal-backdrop { align-items: flex-end; padding: 0; }
   .modal-sheet {
-    width: 100%; max-height: 92vh; max-height: 92svh;
+    width: 100%; max-height: 92vh; max-height: 92dvh;
     border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0;
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
     transform: translateY(100%);
@@ -1152,7 +1156,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .ai-prompts { padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .ai-thread {
   flex: 1; display: flex; flex-direction: column; gap: 12px;
-  max-height: 56vh; max-height: 56svh; overflow-y: auto; padding: 4px 2px;
+  max-height: 56vh; max-height: 56svh; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px;
 }
 .ai-msg { display: flex; }
 .ai-msg-user { justify-content: flex-end; }
