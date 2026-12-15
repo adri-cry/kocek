@@ -35,6 +35,8 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
     h.insert(REFERRER_POLICY, HeaderValue::from_static("same-origin"));
     if is_sw {
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    } else if is_static {
+        h.insert(CACHE_CONTROL, HeaderValue::from_static("public, max-age=0, must-revalidate"));
     } else if !is_static {
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
