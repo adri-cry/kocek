@@ -1,7 +1,7 @@
 /* ============================================================
    KOCEK, dashboard gelap
    Arang pekat, permukaan arang, aksen limau, merah karang.
-   Tanpa CDN, framework, gradien, glow, atau blur.
+   Tanpa CDN/framework/gradien/glow; blur hanya material bar ala iOS.
    ============================================================ */
 
 :root {
@@ -38,8 +38,9 @@
 
   /* Bentuk */
   --r-sm:          10px;
-  --r-md:          14px;
-  --r-lg:          20px;
+  --r-md:          12px;
+  --r-lg:          16px;
+  --shadow-card:   0 1px 3px rgba(0,0,0,.35);
 
   /* Tipografi */
   --f-display:     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -188,7 +189,9 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
   min-height: 60px; padding: 0 28px;
-  background: var(--bg-2);
+  background: rgba(18, 22, 19, .82);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   border-bottom: 1px solid var(--line);
 }
 .topbar-left, .topbar-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -214,7 +217,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .icon-btn:hover { color: var(--text); background: var(--surface-2); border-color: var(--line); }
 .icon-btn-danger:hover { color: var(--coral); background: var(--coral-soft); border-color: var(--coral-border); }
 
-.content { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 28px 36px; }
+.content { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 20px 24px 32px; }
 .foot {
   display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   padding: 16px 28px; border-top: 1px solid var(--line);
@@ -257,7 +260,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .page-head {
   display: flex; align-items: flex-end; justify-content: space-between;
   gap: 16px; flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .page-head h1 {
   font-family: var(--f-display); font-size: clamp(24px, 2.8vw, 30px);
@@ -287,13 +290,14 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
    ============================================================ */
 .card {
   position: relative; min-width: 0;
-  padding: 22px;
+  padding: 18px;
+  box-shadow: var(--shadow-card);
   background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--r-lg);
 }
 .card-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; margin-bottom: 14px; padding-bottom: 12px;
+  gap: 12px; margin-bottom: 10px; padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 .card-head h2 {
@@ -307,19 +311,19 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   font-family: var(--f-mono); font-size: 12px; font-weight: 600;
   color: var(--text-2); white-space: nowrap;
 }
-.grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
 .span-3 { grid-column: span 3; }
 .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
 .span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; }
 .span-8 { grid-column: span 8; } .span-all { grid-column: 1 / -1; }
-.stack { display: flex; flex-direction: column; gap: 16px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
 .form-sticky { align-self: start; }
 @media (min-width: 960px) { .form-sticky { position: sticky; top: 76px; } }
 
 /* ============================================================
    BERANDA, RINGKASAN, DAN STATISTIK
    ============================================================ */
-.hero-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.hero-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
 .card-hero { background: var(--surface-2); border-color: var(--lime-border); }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .card-glyph { color: var(--lime); }
@@ -417,7 +421,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   border-bottom: 1px solid var(--line-2); white-space: nowrap;
 }
 .table th.right { text-align: right; }
-.table td { padding: 14px 10px; border-bottom: 1px solid var(--line); color: var(--text-2); vertical-align: middle; }
+.table td { padding: 11px 10px; border-bottom: 1px solid var(--line); color: var(--text-2); vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover td { background: var(--surface-2); }
 .table td strong { color: var(--text); font-weight: 600; }
@@ -440,7 +444,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .badge-net { background: var(--surface-3); color: var(--text-2); border-color: var(--line-2); }
 
 /* ---------- Keadaan kosong ---------- */
-.empty { padding: 28px 16px; text-align: center; }
+.empty { padding: 20px 14px; text-align: center; }
 .empty-mark {
   display: grid; place-items: center; width: 42px; height: 42px; margin: 0 auto 12px;
   border-radius: var(--r-md); background: var(--surface-3); color: var(--text-3);
@@ -453,7 +457,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 /* ============================================================
    FORM DAN ALERT
    ============================================================ */
-.form { display: flex; flex-direction: column; gap: 13px; }
+.form { display: flex; flex-direction: column; gap: 11px; }
 .form-inline { gap: 11px; padding: 12px; margin-top: 8px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
 .field { min-width: 0; display: flex; flex-direction: column; }
 .field > * { min-width: 0; }
@@ -759,7 +763,9 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
     display: grid; grid-template-columns: repeat(5, 1fr);
     padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
-    background: var(--bg-2);
+    background: rgba(18, 22, 19, .85);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
     border-top: 1px solid var(--line-2);
   }
   .bottom-link {
@@ -778,7 +784,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 
 @media (max-width: 640px) {
   .hero-grid, .strip-stats, .report-stats { grid-template-columns: 1fr; }
-  .card { padding: 16px; }
+  .card { padding: 14px; }
   .field-row { grid-template-columns: minmax(0, 1fr); }
   .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
   .donut-legend { width: 100%; max-height: none; }
