@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="/home/admin/Dokumen/Kocek"
+ROOT="/home/admin/Proyek/Kocek"
 UNIT_DIR="$HOME/.config/systemd/user"
 
 # Selalu pastikan binary release sinkron dengan kode terbaru (cargo inkremental, cepat jika sudah up-to-date).

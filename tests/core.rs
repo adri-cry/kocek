@@ -397,6 +397,100 @@ async fn end_to_end_flows_and_all_pages_render_200() {
     assert_eq!(code, 200);
     assert!(ai_html.contains("Konfirmasi simpan"), "draf transaksi harus tampil di percakapan AI");
 
+    // Stage 3b: Perintah tambah cicilan 68613x6 tanggal 12 des tiktokpaylater -> draf -> konfirmasi -> 6 angsuran tercipta & idempoten
+    let (st, _, _) = http_call(
+        port, "POST", "/ai/chat", Some(&cookie),
+        Some("pesan=tambahin+cicilan+68613x6+tanggal+12+des+tiktokpaylater&ref_key=aichat-loan-1"),
+    ).await;
+    assert_eq!(st, 303);
+    let (loan_msg_id,): (i64,) = sqlx::query_as(
+        "SELECT id FROM ai_messages WHERE user_id=1 AND role='assistant' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (_, _, ai_loan_html) = http_call(port, "GET", "/ai", Some(&cookie), None).await;
+    assert!(ai_loan_html.contains("Konfirmasi simpan cicilan"));
+    assert!(ai_loan_html.contains("TikTokPaylater"));
+    assert!(ai_loan_html.contains("Rp 411.678"));
+
+    let (s1_b4_ailoan,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/ai/draft/{loan_msg_id}/confirm"), Some(&cookie), Some(""),
+    ).await;
+    assert_eq!(st, 303);
+    // Konfirmasi kedua pada draf yang sama tidak boleh membuat pinjaman duplikat
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/ai/draft/{loan_msg_id}/confirm"), Some(&cookie), Some(""),
+    ).await;
+    assert_eq!(st, 303);
+
+    let (tt_count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM loans WHERE user_id=1 AND nama='TikTokPaylater'")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(tt_count, 1, "konfirmasi cicilan AI harus tepat 1 pinjaman (idempoten)");
+    let (tt_id, tt_tenor, tt_mulai): (i64, i64, String) = sqlx::query_as(
+        "SELECT id, tenor, tanggal_mulai FROM loans WHERE user_id=1 AND nama='TikTokPaylater'",
+    )
+    .fetch_one(&pool).await.unwrap();
+    assert_eq!(tt_tenor, 6);
+    assert!(tt_mulai.ends_with("-12-12"), "tanggal mulai harus 12 Des, dapat {tt_mulai}");
+    let (inst_cnt, inst_sum, inst_min): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), SUM(jumlah_cents), MIN(jumlah_cents) FROM installments WHERE loan_id=?",
+    )
+    .bind(tt_id).fetch_one(&pool).await.unwrap();
+    assert_eq!(inst_cnt, 6);
+    assert_eq!(inst_min, 6_861_300);
+    assert_eq!(inst_sum, 41_167_800);
+    let (s1_aft_ailoan,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_aft_ailoan, s1_b4_ailoan, "cicilan PayLater dari AI tidak boleh mengubah saldo akun");
+    let (_, _, ai_saved_html) = http_call(port, "GET", "/ai", Some(&cookie), None).await;
+    assert!(ai_saved_html.contains("Cicilan tersimpan"));
+    // Bersihkan pinjaman uji agar ekspektasi saldo/pinjaman test berikutnya tetap bersih
+    let (st, _, _) = http_call(port, "POST", &format!("/cicilan/{tt_id}/delete"), Some(&cookie), Some("")).await;
+    assert_eq!(st, 303);
+
+    // Stage 3c: Konfirmasi draf transaksi AI (aichat-1) memotong saldo & idempoten pada klik kedua
+    let (tx_msg_id,): (i64,) = sqlx::query_as(
+        "SELECT id FROM ai_messages WHERE user_id=1 AND role='assistant' AND draft_json LIKE '%makan siang%' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (s1_b4_aitx,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/ai/draft/{tx_msg_id}/confirm"), Some(&cookie), Some(""),
+    ).await;
+    assert_eq!(st, 303);
+    let (st, _, _) = http_call(
+        port, "POST", &format!("/ai/draft/{tx_msg_id}/confirm"), Some(&cookie), Some(""),
+    ).await;
+    assert_eq!(st, 303);
+    let (s1_aft_aitx,): (i64,) = sqlx::query_as("SELECT saldo_cents FROM accounts WHERE id=1")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(s1_aft_aitx, s1_b4_aitx - 4_000_000, "konfirmasi transaksi AI harus memotong saldo tepat 1x");
+    let (ai_tx_id,): (i64,) = sqlx::query_as(
+        "SELECT id FROM transactions WHERE user_id=1 AND catatan LIKE '%makan siang%' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool).await.unwrap();
+    let (st, _, _) = http_call(port, "POST", &format!("/transaksi/{ai_tx_id}/delete"), Some(&cookie), Some("ref_key=aitx-clean")).await;
+    assert_eq!(st, 303);
+
+    // Stage 3d: /ai/transcribe menolak format audio tak valid & meminta konfigurasi AI bila belum diatur
+    let (tr_bad, _, tr_bad_body) = http_call(
+        port, "POST", "/ai/transcribe", Some(&cookie), Some("audio_data=invalid"),
+    ).await;
+    assert_eq!(tr_bad, 400);
+    assert!(tr_bad_body.contains("\"ok\":false"));
+    let (tr_nocfg, _, tr_nocfg_body) = http_call(
+        port, "POST", "/ai/transcribe", Some(&cookie),
+        Some("audio_data=data%3Aaudio%2Fwav%3Bbase64%2CUklGRiQAAABXQVZFZm10IBAAAAABAAEA"),
+    ).await;
+    assert_eq!(tr_nocfg, 400);
+    assert!(tr_nocfg_body.contains("Pengaturan"));
+
     // Stage 4: iPhone Webhook ingest (token auth, tanpa cookie) -> Kotak Masuk Draf -> Approve -> Cleanup
     let (unauth_code, _, _) = http_call(port, "POST", "/api/webhook/ingest", None, Some("text=kopi+25rb")).await;
     assert_eq!(unauth_code, 401);

@@ -234,15 +234,17 @@ if ('serviceWorker' in navigator) {
     applyPrivacy(isPrivOn());
 
     /* Form halaman transaksi penuh: buka akun tujuan saat transfer. */
-    var kindSel = document.getElementById('kind');
+    var kindRadios = document.querySelectorAll('.kind-seg input[name="kind"]');
     var transferDetails = document.getElementById('transfer-details');
     var tujuanSel = document.getElementById('akun_tujuan_id');
     var jumlahLabel = document.querySelector('label[for="jumlah"]');
     var jumlahHint = document.getElementById('jumlah-hint');
-    if (kindSel) {
+    if (kindRadios.length) {
       var sinkronJenis = function () {
-        var isTransfer = kindSel.value === 'transfer';
-        var isAdjust = kindSel.value === 'penyesuaian';
+        var kindChecked = document.querySelector('.kind-seg input[name="kind"]:checked');
+        var kindValue = kindChecked ? kindChecked.value : 'pengeluaran';
+        var isTransfer = kindValue === 'transfer';
+        var isAdjust = kindValue === 'penyesuaian';
         if (transferDetails) {
           transferDetails.open = isTransfer;
           transferDetails.hidden = !isTransfer;
@@ -262,7 +264,7 @@ if ('serviceWorker' in navigator) {
           jumlahHint.hidden = !isAdjust;
         }
       };
-      kindSel.addEventListener('change', sinkronJenis);
+      kindRadios.forEach(function (radio) { radio.addEventListener('change', sinkronJenis); });
       sinkronJenis();
     }
 
@@ -303,7 +305,14 @@ if ('serviceWorker' in navigator) {
     var qExprInput = document.getElementById('q-expr-input');
     var qExprPreview = document.getElementById('q-expr-preview');
     var qKatField = document.getElementById('q-kat-field');
-    var qKatSelect = document.getElementById('q-kategori');
+    function qKatValue() {
+      var c = document.querySelector('.q-cat-pick input[name="kategori_id"]:checked');
+      return c ? c.value : '';
+    }
+    function setQKat(id) {
+      document.querySelectorAll('.q-cat-pick input[name="kategori_id"]').forEach(function (r) { r.checked = r.value === String(id || ''); });
+      document.querySelectorAll('[data-q-cat-chip]').forEach(function (c) { c.classList.toggle('is-active', qKatValue() === c.getAttribute('data-q-cat-chip')); });
+    }
     var qTujuanField = document.getElementById('q-tujuan-field');
     var qTujuanSelect = document.getElementById('q-tujuan');
     var qRecentWrap = document.getElementById('q-recent-wrap');
@@ -374,18 +383,16 @@ if ('serviceWorker' in navigator) {
       if (qTujuanSelect) qTujuanSelect.required = isTransfer;
       if (qRecentWrap) qRecentWrap.hidden = isTransfer;
 
-      if (qKatSelect) {
-        Array.from(qKatSelect.options).forEach(function (opt) {
-          var k = opt.getAttribute('data-kind');
-          if (k) opt.hidden = (k !== kind);
-        });
-        var selOpt = qKatSelect.options[qKatSelect.selectedIndex];
-        if (selOpt && selOpt.hidden) qKatSelect.value = '';
-      }
+      document.querySelectorAll('.q-cat-pick .cat-pick-chip').forEach(function (lab) {
+        var k = lab.getAttribute('data-q-kind-label');
+        if (k) lab.hidden = (k !== kind);
+      });
+      var checkedKat = document.querySelector('.q-cat-pick input[name="kategori_id"]:checked');
+      if (checkedKat && checkedKat.closest('.cat-pick-chip').hidden) setQKat('');
       document.querySelectorAll('[data-q-cat-chip]').forEach(function (chip) {
         var ck = chip.getAttribute('data-q-cat-kind');
         chip.hidden = isTransfer || (ck && ck !== kind);
-        chip.classList.toggle('is-active', qKatSelect && qKatSelect.value === chip.getAttribute('data-q-cat-chip'));
+        chip.classList.toggle('is-active', qKatValue() === chip.getAttribute('data-q-cat-chip'));
       });
     }
 
@@ -408,6 +415,7 @@ if ('serviceWorker' in navigator) {
 
     function closeQuickModal() {
       if (!qModal || qModal.hidden) return;
+      if (stopQuickVoice) stopQuickVoice();
       qModal.classList.remove('is-open');
       qModal.setAttribute('aria-hidden', 'true');
       setTimeout(function () { qModal.hidden = true; }, 180);
@@ -442,21 +450,17 @@ if ('serviceWorker' in navigator) {
 
     document.querySelectorAll('[data-q-cat-chip]').forEach(function (chip) {
       chip.addEventListener('click', function () {
-        if (!qKatSelect) return;
         var id = chip.getAttribute('data-q-cat-chip');
-        qKatSelect.value = (qKatSelect.value === id) ? '' : id;
+        setQKat(qKatValue() === id ? '' : id);
+      });
+    });
+    document.querySelectorAll('.q-cat-pick input[name="kategori_id"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
         document.querySelectorAll('[data-q-cat-chip]').forEach(function (c) {
-          c.classList.toggle('is-active', qKatSelect.value === c.getAttribute('data-q-cat-chip'));
+          c.classList.toggle('is-active', qKatValue() === c.getAttribute('data-q-cat-chip'));
         });
       });
     });
-    if (qKatSelect) {
-      qKatSelect.addEventListener('change', function () {
-        document.querySelectorAll('[data-q-cat-chip]').forEach(function (c) {
-          c.classList.toggle('is-active', qKatSelect.value === c.getAttribute('data-q-cat-chip'));
-        });
-      });
-    }
 
     /* ---------- Tahap 3: Input Kalimat Pintar, Dikte Suara & Scan Struk ---------- */
     var qSmartText = document.getElementById('q-smart-text');
@@ -474,12 +478,7 @@ if ('serviceWorker' in navigator) {
       }
       if (qAkunSelect && d.akun_id) qAkunSelect.value = String(d.akun_id);
       if (qTujuanSelect && d.akun_tujuan_id) qTujuanSelect.value = String(d.akun_tujuan_id);
-      if (qKatSelect) {
-        qKatSelect.value = d.kategori_id ? String(d.kategori_id) : '';
-        document.querySelectorAll('[data-q-cat-chip]').forEach(function (c) {
-          c.classList.toggle('is-active', qKatSelect.value === c.getAttribute('data-q-cat-chip'));
-        });
-      }
+      setQKat(d.kategori_id || '');
       if (qTanggal && d.tanggal) qTanggal.value = d.tanggal;
       if (qCatatan && d.catatan) qCatatan.value = d.catatan;
       if (qError) qError.hidden = true;
@@ -523,37 +522,290 @@ if ('serviceWorker' in navigator) {
       });
     }
 
-    function bindSpeechButton(btn, onTranscript) {
-      if (!btn) return;
-      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        btn.addEventListener('click', function () {
-          showToast('Browser ini belum mendukung dikte suara Web Speech.', true);
-        });
-        return;
-      }
-      var rec = null;
-      btn.addEventListener('click', function () {
-        if (rec) { rec.stop(); return; }
-        rec = new SR();
-        rec.lang = 'id-ID';
-        rec.interimResults = false;
-        rec.maxAlternatives = 1;
-        btn.classList.add('is-listening');
-        rec.onresult = function (ev) {
-          var txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-          if (txt) onTranscript(txt);
-        };
-        rec.onerror = function () { showToast('Suara tidak terdengar jelas, coba lagi.', true); };
-        rec.onend = function () { btn.classList.remove('is-listening'); rec = null; };
-        rec.start();
+    var preferServerMic = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (navigator.brave && typeof navigator.brave.isBrave === 'function') {
+      navigator.brave.isBrave().then(function (ok) {
+        if (ok) preferServerMic = true;
+      }).catch(function () {});
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(fr.result); };
+        fr.onerror = reject;
+        fr.readAsDataURL(blob);
       });
     }
 
-    bindSpeechButton(qVoiceBtn, function (txt) {
-      if (qSmartText) {
-        qSmartText.value = txt;
-        runSmartParse();
+    function encodeWav16k(blob) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !blob.arrayBuffer) return blobToDataUrl(blob);
+      var ctx = null;
+      return blob.arrayBuffer().then(function (ab) {
+        ctx = new AC();
+        return ctx.decodeAudioData(ab);
+      }).then(function (audioBuf) {
+        var chCount = audioBuf.numberOfChannels || 1;
+        var srcLen = audioBuf.length;
+        var srcRate = audioBuf.sampleRate || 16000;
+        var mono = new Float32Array(srcLen);
+        for (var c = 0; c < chCount; c++) {
+          var data = audioBuf.getChannelData(c);
+          for (var i = 0; i < srcLen; i++) mono[i] += data[i] / chCount;
+        }
+        var targetRate = 16000;
+        var ratio = srcRate / targetRate;
+        var outLen = Math.max(1, Math.round(srcLen / ratio));
+        var pcm = new Int16Array(outLen);
+        for (var j = 0; j < outLen; j++) {
+          var pos = j * ratio;
+          var idx = Math.floor(pos);
+          var frac = pos - idx;
+          var s0 = mono[idx] || 0;
+          var s1 = mono[Math.min(idx + 1, srcLen - 1)] || 0;
+          var s = Math.max(-1, Math.min(1, s0 + (s1 - s0) * frac));
+          pcm[j] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff);
+        }
+        var wav = new ArrayBuffer(44 + pcm.length * 2);
+        var v = new DataView(wav);
+        function str(off, s) { for (var k = 0; k < s.length; k++) v.setUint8(off + k, s.charCodeAt(k)); }
+        str(0, 'RIFF');
+        v.setUint32(4, 36 + pcm.length * 2, true);
+        str(8, 'WAVE');
+        str(12, 'fmt ');
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true);
+        v.setUint32(24, targetRate, true);
+        v.setUint32(28, targetRate * 2, true);
+        v.setUint16(32, 2, true);
+        v.setUint16(34, 16, true);
+        str(36, 'data');
+        v.setUint32(40, pcm.length * 2, true);
+        for (var m = 0; m < pcm.length; m++) v.setInt16(44 + m * 2, pcm[m], true);
+        if (ctx && ctx.close) { try { ctx.close(); } catch (e) {} }
+        return blobToDataUrl(new Blob([wav], { type: 'audio/wav' }));
+      }).catch(function () {
+        if (ctx && ctx.close) { try { ctx.close(); } catch (e) {} }
+        return blobToDataUrl(blob);
+      });
+    }
+
+    function bindSpeechButton(btn, opts) {
+      if (!btn) return null;
+      var onInterim = opts.onInterim || function () {};
+      var onFinal = opts.onFinal || function () {};
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      var rec = null;
+      var recorder = null;
+      var stream = null;
+      var maxTimer = null;
+      var busy = false;
+      var userStopped = false;
+
+      function setListening(on) {
+        btn.classList.toggle('is-listening', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.setAttribute('title', on ? 'Ketuk untuk berhenti merekam' : 'Dikte suara');
+      }
+
+      function stopStream() {
+        if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+        if (stream) {
+          stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          stream = null;
+        }
+      }
+
+      function stopAny() {
+        userStopped = true;
+        if (rec) {
+          try { rec.stop(); } catch (e) { setListening(false); rec = null; }
+        }
+        if (recorder && recorder.state !== 'inactive') {
+          try { recorder.stop(); } catch (e) { stopStream(); setListening(false); recorder = null; }
+        }
+      }
+
+      function startRecorder() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+          showToast('Browser ini belum mendukung rekaman mikrofon (butuh HTTPS & izin mic).', true);
+          return;
+        }
+        userStopped = false;
+        navigator.mediaDevices.getUserMedia({ audio: true })
+          .then(function (st) {
+            stream = st;
+            var mime = '';
+            ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].some(function (t) {
+              if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) { mime = t; return true; }
+              return false;
+            });
+            var chunks = [];
+            var startedAt = Date.now();
+            recorder = mime ? new MediaRecorder(st, { mimeType: mime }) : new MediaRecorder(st);
+            recorder.ondataavailable = function (ev) {
+              if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            recorder.onerror = function () {
+              stopStream();
+              setListening(false);
+              recorder = null;
+              showToast('Rekaman suara terhenti karena error mikrofon.', true);
+            };
+            recorder.onstop = function () {
+              var elapsed = Date.now() - startedAt;
+              var recMime = (recorder && recorder.mimeType) || mime || 'audio/webm';
+              stopStream();
+              setListening(false);
+              recorder = null;
+              if (chunks.length === 0 || elapsed < 350) {
+                showToast('Rekaman terlalu singkat. Bicara dulu, lalu ketuk mic untuk selesai.', true);
+                return;
+              }
+              busy = true;
+              btn.disabled = true;
+              btn.classList.add('is-busy');
+              showToast('Mengubah suara jadi teks...');
+              var blob = new Blob(chunks, { type: recMime });
+              encodeWav16k(blob)
+                .then(function (dataUrl) {
+                  return fetch('/ai/transcribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ audio_data: dataUrl }).toString(),
+                    credentials: 'same-origin'
+                  });
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                  if (res && res.ok && res.text) {
+                    onFinal(res.text);
+                    showToast('Suara terbaca');
+                  } else {
+                    showToast((res && res.error) ? res.error : 'Suara belum terbaca, coba lagi.', true);
+                  }
+                })
+                .catch(function () {
+                  showToast('Gagal mengirim rekaman suara ke server AI.', true);
+                })
+                .finally(function () {
+                  busy = false;
+                  btn.disabled = false;
+                  btn.classList.remove('is-busy');
+                });
+            };
+            recorder.start();
+            setListening(true);
+            showToast('Merekam suara... ketuk mic lagi untuk selesai');
+            maxTimer = setTimeout(function () {
+              if (recorder && recorder.state !== 'inactive') recorder.stop();
+            }, 20000);
+          })
+          .catch(function (err) {
+            stopStream();
+            setListening(false);
+            var name = err && err.name ? err.name : '';
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+              showToast('Izin mikrofon ditolak. Aktifkan izin mic di browser.', true);
+            } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+              showToast('Mikrofon tidak ditemukan di perangkat ini.', true);
+            } else {
+              showToast('Tidak bisa mengakses mikrofon. Pastikan dibuka lewat HTTPS.', true);
+            }
+          });
+      }
+
+      function startWebSpeech() {
+        userStopped = false;
+        var finalText = '';
+        var latestText = '';
+        var switched = false;
+        rec = new SR();
+        rec.lang = 'id-ID';
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        setListening(true);
+
+        rec.onresult = function (ev) {
+          var combined = '';
+          var finals = '';
+          for (var i = 0; i < ev.results.length; i++) {
+            var part = ev.results[i] && ev.results[i][0] ? ev.results[i][0].transcript : '';
+            combined += part;
+            if (ev.results[i].isFinal) finals += part;
+          }
+          latestText = combined.trim();
+          if (finals.trim()) finalText = finals.trim();
+          if (latestText) onInterim(latestText);
+        };
+
+        rec.onerror = function (ev) {
+          var code = (ev && ev.error) ? ev.error : '';
+          if (code === 'aborted' && userStopped) return;
+          if (code === 'network' || code === 'service-not-allowed') {
+            preferServerMic = true;
+            switched = true;
+            try { rec.abort(); } catch (e) {}
+            rec = null;
+            setListening(false);
+            startRecorder();
+            return;
+          }
+          if (code === 'not-allowed') {
+            showToast('Izin mikrofon ditolak. Aktifkan izin mic di pengaturan browser.', true);
+          } else if (code === 'audio-capture') {
+            showToast('Mikrofon tidak terdeteksi di perangkat ini.', true);
+          } else if (code === 'no-speech') {
+            showToast('Tidak ada suara terdeteksi, coba bicara lebih dekat.', true);
+          } else {
+            showToast('Suara tidak terdengar jelas, coba lagi.', true);
+          }
+        };
+
+        rec.onend = function () {
+          setListening(false);
+          rec = null;
+          if (switched) return;
+          var txt = (finalText || latestText).trim();
+          if (txt) onFinal(txt);
+        };
+
+        try {
+          rec.start();
+        } catch (e) {
+          setListening(false);
+          rec = null;
+          preferServerMic = true;
+          startRecorder();
+        }
+      }
+
+      btn.addEventListener('click', function () {
+        if (busy) return;
+        if (rec || (recorder && recorder.state !== 'inactive')) {
+          stopAny();
+          return;
+        }
+        if (preferServerMic || !SR) startRecorder();
+        else startWebSpeech();
+      });
+
+      return stopAny;
+    }
+
+    var stopQuickVoice = bindSpeechButton(qVoiceBtn, {
+      onInterim: function (txt) {
+        if (qSmartText) qSmartText.value = txt;
+      },
+      onFinal: function (txt) {
+        if (qSmartText) {
+          qSmartText.value = txt;
+          runSmartParse();
+        }
       }
     });
 
@@ -617,8 +869,13 @@ if ('serviceWorker' in navigator) {
     var aiChatInput = document.getElementById('ai-chat-input');
     var aiChatForm = document.getElementById('ai-chat-form');
     var aiVoiceBtn = document.getElementById('ai-voice-btn');
-    bindSpeechButton(aiVoiceBtn, function (txt) {
-      if (aiChatInput) { aiChatInput.value = txt; aiChatInput.focus(); }
+    bindSpeechButton(aiVoiceBtn, {
+      onInterim: function (txt) {
+        if (aiChatInput) aiChatInput.value = txt;
+      },
+      onFinal: function (txt) {
+        if (aiChatInput) { aiChatInput.value = txt; aiChatInput.focus(); }
+      }
     });
     document.querySelectorAll('[data-ai-prompt]').forEach(function (chip) {
       chip.addEventListener('click', function () {
@@ -627,14 +884,124 @@ if ('serviceWorker' in navigator) {
         aiChatForm.requestSubmit();
       });
     });
-    if (aiChatForm) {
-      aiChatForm.addEventListener('submit', function () {
+    if (aiChatForm && aiThread && aiChatInput) {
+      aiChatForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var pesan = aiChatInput.value.trim();
+        if (!pesan) return;
+
         var btn = aiChatForm.querySelector('button[type="submit"]');
-        if (btn) {
-          btn.disabled = true;
-          var sp = btn.querySelector('span');
-          if (sp) sp.textContent = 'Mengirim...';
-        }
+        var btnSpan = btn ? btn.querySelector('span') : null;
+        if (btn) btn.disabled = true;
+        if (btnSpan) btnSpan.textContent = 'Mengirim...';
+
+        var body = new URLSearchParams(new FormData(aiChatForm)).toString();
+        isiRefKeys(aiChatForm);
+
+        var welcome = aiThread.querySelector('.ai-welcome');
+        if (welcome) welcome.remove();
+
+        var userRow = document.createElement('div');
+        userRow.className = 'ai-msg ai-msg-user';
+        var userBubble = document.createElement('div');
+        userBubble.className = 'ai-bubble';
+        var userText = document.createElement('p');
+        userText.className = 'ai-text';
+        userText.textContent = pesan;
+        userBubble.appendChild(userText);
+        userRow.appendChild(userBubble);
+        aiThread.appendChild(userRow);
+
+        var typingRow = document.createElement('div');
+        typingRow.className = 'ai-msg ai-msg-bot ai-typing';
+        typingRow.innerHTML = '<div class="ai-bubble"><p class="ai-text">Kocek AI sedang memproses...</p></div>';
+        aiThread.appendChild(typingRow);
+        aiThread.scrollTop = aiThread.scrollHeight;
+        aiChatInput.value = '';
+
+        fetch(aiChatForm.action, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Accept': 'application/json'
+          },
+          body: body,
+          credentials: 'same-origin'
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            typingRow.remove();
+            if (res && res.ok && res.html) {
+              var tmp = document.createElement('div');
+              tmp.innerHTML = res.html;
+              var node = tmp.firstElementChild;
+              if (node) {
+                aiThread.appendChild(node);
+                applyPrivacy(isPrivOn());
+              }
+              aiThread.scrollTop = aiThread.scrollHeight;
+            } else {
+              userRow.remove();
+              aiChatInput.value = pesan;
+              showToast((res && res.error) ? res.error : 'Gagal memproses pesan AI.', true);
+            }
+          })
+          .catch(function () {
+            typingRow.remove();
+            userRow.remove();
+            aiChatInput.value = pesan;
+            showToast('Koneksi ke Kocek AI terputus. Coba kirim ulang.', true);
+          })
+          .finally(function () {
+            if (btn) btn.disabled = false;
+            if (btnSpan) btnSpan.textContent = 'Kirim';
+            aiChatInput.focus();
+          });
+      });
+
+      aiThread.addEventListener('submit', function (ev) {
+        var form = ev.target && ev.target.closest ? ev.target.closest('form[data-ai-confirm]') : null;
+        if (!form) return;
+        ev.preventDefault();
+        var btn = form.querySelector('button[type="submit"]');
+        var btnSpan = btn ? btn.querySelector('span') : null;
+        var origLabel = btnSpan ? btnSpan.textContent : '';
+        if (btn) btn.disabled = true;
+        if (btnSpan) btnSpan.textContent = 'Menyimpan...';
+
+        var body = new URLSearchParams(new FormData(form)).toString();
+        fetch(form.action, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Accept': 'application/json'
+          },
+          body: body,
+          credentials: 'same-origin'
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && res.ok && res.html) {
+              var msgRow = form.closest('.ai-msg');
+              var tmp = document.createElement('div');
+              tmp.innerHTML = res.html;
+              var updated = tmp.firstElementChild;
+              if (msgRow && updated) {
+                msgRow.replaceWith(updated);
+                applyPrivacy(isPrivOn());
+              }
+              showToast(res.message || 'Draf berhasil disimpan.');
+            } else {
+              if (btn) btn.disabled = false;
+              if (btnSpan) btnSpan.textContent = origLabel;
+              showToast((res && res.error) ? res.error : 'Gagal menyimpan draf.', true);
+            }
+          })
+          .catch(function () {
+            if (btn) btn.disabled = false;
+            if (btnSpan) btnSpan.textContent = origLabel;
+            showToast('Koneksi terputus saat menyimpan draf.', true);
+          });
       });
     }
 
@@ -778,7 +1145,9 @@ if ('serviceWorker' in navigator) {
     var eTujuanWrap = document.getElementById('e-tujuan-wrap');
     var eTujuan = document.getElementById('e-tujuan');
     var eKatWrap = document.getElementById('e-kat-wrap');
-    var eKategori = document.getElementById('e-kategori');
+    function setEditKategori(id) {
+      document.querySelectorAll('#e-kat-wrap input[name="kategori_id"]').forEach(function (r) { r.checked = r.value === String(id || ''); });
+    }
     var eCatatan = document.getElementById('e-catatan');
     var eReturn = document.getElementById('e-return-to');
 
@@ -803,7 +1172,7 @@ if ('serviceWorker' in navigator) {
       if (eJumlahCents) eJumlahCents.value = String(centsVal);
       if (eAkun) eAkun.value = btn.getAttribute('data-akun') || '';
       if (eTujuan) eTujuan.value = btn.getAttribute('data-tujuan') || '';
-      if (eKategori) eKategori.value = btn.getAttribute('data-kategori') || '';
+      setEditKategori(btn.getAttribute('data-kategori') || '');
       if (eCatatan) eCatatan.value = btn.getAttribute('data-catatan') || '';
       if (eReturn) eReturn.value = btn.getAttribute('data-return') || '/transaksi';
       syncEditKind();

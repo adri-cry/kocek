@@ -1,0 +1,64 @@
+{% from "_ui.html" import ico, badge, kind_label %}
+<div class="ai-msg {% if m.role == 'user' %}ai-msg-user{% else %}ai-msg-bot{% endif %}">
+  <div class="ai-bubble">
+    <p class="ai-text">{{ m.content }}</p>
+    {% if m.draft %}
+      {% if m.draft.draft_type == 'loan' %}
+        {% if m.draft.saved %}
+          <div class="ai-draft-card ai-draft-saved">
+            <div class="ai-draft-head">
+              {{ badge('Cicilan tersimpan', 'in') }}
+              <strong class="mono" data-priv>{{ (m.draft.pokok_cents|default(0))|rupiah }}</strong>
+            </div>
+            <p class="ai-draft-meta">{{ m.draft.nama|default('Cicilan') }} · {{ m.draft.tenor|default(1) }}× <span class="mono" data-priv>{{ (m.draft.per_bulan_cents|default(0))|rupiah }}</span> · JT <span class="mono">{{ m.draft.jatuh_tempo_pertama|default('-') }}</span> s/d <span class="mono">{{ m.draft.jatuh_tempo_terakhir|default('-') }}</span></p>
+            <a href="/cicilan" class="text-link">Lihat di Cicilan →</a>
+          </div>
+        {% else %}
+          <form method="post" action="/ai/draft/{{ m.id }}/confirm" class="ai-draft-card" data-ai-confirm>
+            <div class="ai-draft-head">
+              {{ badge('Cicilan · ' ~ (m.draft.tenor|default(1)) ~ ' bln', 'warn') }}
+              <strong class="mono" data-priv>{{ (m.draft.pokok_cents|default(0))|rupiah }}</strong>
+            </div>
+            <p class="ai-draft-meta">
+              <strong class="mono" data-priv>{{ (m.draft.per_bulan_cents|default(0))|rupiah }}</strong>/bln ·
+              JT 1: <span class="mono">{{ m.draft.jatuh_tempo_pertama|default('-') }}</span> s/d <span class="mono">{{ m.draft.jatuh_tempo_terakhir|default('-') }}</span> ·
+              Tanpa ubah saldo akun
+            </p>
+            <div class="ai-draft-fields">
+              <label class="ai-mini-field">
+                <span>Nama cicilan</span>
+                <input type="text" name="nama" maxlength="100" value="{{ m.draft.nama|default('Cicilan') }}" required>
+              </label>
+              <label class="ai-mini-field">
+                <span>Tanggal mulai</span>
+                <input type="date" name="tanggal_mulai" value="{{ m.draft.tanggal_mulai|default(today) }}" required>
+              </label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} <span>Konfirmasi simpan cicilan</span></button>
+          </form>
+        {% endif %}
+      {% else %}
+        {% if m.draft.saved %}
+          <div class="ai-draft-card ai-draft-saved">
+            <div class="ai-draft-head">
+              {{ badge('Transaksi tersimpan', 'in') }}
+              <strong class="mono" data-priv>{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
+            </div>
+            <p class="ai-draft-meta">{{ m.draft.catatan|default('Tanpa catatan') }} · <span class="mono">{{ m.draft.tanggal|default(today) }}</span></p>
+            <a href="/transaksi" class="text-link">Lihat di Transaksi →</a>
+          </div>
+        {% else %}
+          <form method="post" action="/ai/draft/{{ m.id }}/confirm" class="ai-draft-card" data-ai-confirm>
+            <input type="hidden" name="akun_id" value="{{ m.draft.akun_id|default(quick_default_akun_id|default('')) }}">
+            <div class="ai-draft-head">
+              {{ badge(kind_label(m.draft.kind|default('pengeluaran')), 'in' if m.draft.kind == 'pemasukan' else 'out') }}
+              <strong class="mono" data-priv>{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
+            </div>
+            <p class="ai-draft-meta">{{ m.draft.catatan|default('Tanpa catatan') }} · <span class="mono">{{ m.draft.tanggal|default(today) }}</span></p>
+            <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} <span>Konfirmasi simpan</span></button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  </div>
+</div>

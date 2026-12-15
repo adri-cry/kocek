@@ -21,7 +21,7 @@ Berjalan di `127.0.0.1:3000` secara default. **Tidak memakai Neon production.**
 rustup toolchain install stable   # kalau belum ada
 source "$HOME/.cargo/env"
 
-cd /home/admin/Dokumen/Kocek
+cd /home/admin/Proyek/Kocek
 cargo run
 # buka http://127.0.0.1:3000
 ```

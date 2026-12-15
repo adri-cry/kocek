@@ -11,6 +11,7 @@ use axum::routing::{get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
 use serde_json::json;
+use sqlx::SqlitePool;
 
 type LoanSummaryRow = (i64, String, String, i32, String, i64, i64, Option<String>);
 
@@ -184,12 +185,12 @@ pub struct LoanForm {
     pub ref_key: String,
 }
 
-pub async fn create_loan(
-    State(state): State<AppState>,
-    CurrentUser(uid): CurrentUser,
-    headers: HeaderMap,
-    Form(form): Form<LoanForm>,
-) -> AppResult<Response> {
+pub async fn insert_loan_record(
+    db: &SqlitePool,
+    uid: i64,
+    form: &LoanForm,
+    ref_key: Option<&str>,
+) -> AppResult<Option<i64>> {
     let pokok = form.pokok_cents;
     d::validate_positive_cents(pokok, "Pokok")?;
     if !(1..=600).contains(&form.tenor) {
@@ -214,12 +215,11 @@ pub async fn create_loan(
     } else {
         form.kode.trim().to_string()
     };
-    let ref_key = d::ref_key_from(&form.ref_key, &headers);
 
-    let mut tx = state.db.begin().await?;
-    if !ledger::claim_key(&mut tx, uid, ref_key.as_deref()).await? {
+    let mut tx = db.begin().await?;
+    if !ledger::claim_key(&mut tx, uid, ref_key).await? {
         tx.rollback().await?;
-        return Ok(Redirect::to("/cicilan").into_response());
+        return Ok(None);
     }
 
     let dupe: Option<(i64,)> = sqlx::query_as("SELECT id FROM loans WHERE user_id = ? AND kode = ?")
@@ -252,7 +252,7 @@ pub async fn create_loan(
     .bind(pokok_disimpan)
     .bind(tenor)
     .bind(&tanggal_mulai)
-    .bind(form.catatan)
+    .bind(&form.catatan)
     .bind(&created_at)
     .execute(&mut *tx)
     .await;
@@ -299,6 +299,17 @@ pub async fn create_loan(
     }
 
     tx.commit().await?;
+    Ok(Some(loan_id))
+}
+
+pub async fn create_loan(
+    State(state): State<AppState>,
+    CurrentUser(uid): CurrentUser,
+    headers: HeaderMap,
+    Form(form): Form<LoanForm>,
+) -> AppResult<Response> {
+    let ref_key = d::ref_key_from(&form.ref_key, &headers);
+    insert_loan_record(&state.db, uid, &form, ref_key.as_deref()).await?;
     Ok(Redirect::to("/cicilan").into_response())
 }
 

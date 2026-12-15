@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set active = 'ai' %}
-{% from "_ui.html" import ico, empty, ref_field, badge, kind_label %}
+{% from "_ui.html" import ico, empty, ref_field, badge %}
 {% block title %}Kocek AI{% endblock %}
 {% block title_top %}Kocek AI{% endblock %}
 {% block content %}
@@ -8,7 +8,7 @@
 <header class="page-head">
   <div>
     <h1>Kocek AI</h1>
-    <p class="lede">Diskusikan pengeluaran, cek kebocoran anggaran, atau minta dibuatkan draf transaksi lewat kalimat sehari-hari.</p>
+    <p class="lede">Diskusikan pengeluaran, cek kebocoran anggaran, atau buat draf transaksi & cicilan lewat kalimat sehari-hari.</p>
   </div>
   <div class="page-head-actions">
     {% if ai_ready %}
@@ -30,47 +30,25 @@
     <button type="button" class="cat-chip" data-ai-prompt="Bulan ini aku paling boros di kategori apa?">Boros di mana bulan ini?</button>
     <button type="button" class="cat-chip" data-ai-prompt="Berapa batas aman belanja hari ini sampai gajian?">Batas aman jajan hari ini</button>
     <button type="button" class="cat-chip" data-ai-prompt="Evaluasi beban cicilan dan skor kesehatan keuanganku.">Evaluasi cicilan & skor</button>
-    <button type="button" class="cat-chip" data-ai-prompt="Catat beli makan siang 35rb">Contoh draf: makan 35rb</button>
+    <button type="button" class="cat-chip" data-ai-prompt="Catat beli makan siang 35rb">Contoh transaksi: makan 35rb</button>
+    <button type="button" class="cat-chip" data-ai-prompt="Tambah cicilan 68613x6 tanggal 12 des tiktokpaylater">Contoh cicilan: 68613×6</button>
   </div>
 
   <div class="ai-thread" id="ai-thread">
     {% if messages is defined and messages|length > 0 %}
       {% for m in messages %}
-        <div class="ai-msg {% if m.role == 'user' %}ai-msg-user{% else %}ai-msg-bot{% endif %}">
-          <div class="ai-bubble">
-            <p class="ai-text">{{ m.content }}</p>
-            {% if m.draft %}
-              <form method="post" action="/transaksi" class="ai-draft-card">
-                {{ ref_field('ai_draft_' ~ m.id) }}
-                <input type="hidden" name="return_to" value="/ai">
-                <input type="hidden" name="kind" value="{{ m.draft.kind|default('pengeluaran') }}">
-                <input type="hidden" name="jumlah_cents" value="{{ m.draft.jumlah_cents|default(0) }}">
-                <input type="hidden" name="tanggal" value="{{ m.draft.tanggal|default(today) }}">
-                <input type="hidden" name="akun_id" value="{{ m.draft.akun_id|default(quick_default_akun_id|default('')) }}">
-                <input type="hidden" name="akun_tujuan_id" value="{{ m.draft.akun_tujuan_id|default('') }}">
-                <input type="hidden" name="kategori_id" value="{{ m.draft.kategori_id|default('') }}">
-                <input type="hidden" name="catatan" value="{{ m.draft.catatan|default('') }}">
-                <div class="ai-draft-head">
-                  {{ badge(kind_label(m.draft.kind|default('pengeluaran')), 'in' if m.draft.kind == 'pemasukan' else 'out') }}
-                  <strong class="mono" data-priv>{{ (m.draft.jumlah_cents|default(0))|rupiah }}</strong>
-                </div>
-                <p class="ai-draft-meta">{{ m.draft.catatan|default('Tanpa catatan') }} · <span class="mono">{{ m.draft.tanggal|default(today) }}</span></p>
-                <button type="submit" class="btn btn-sm btn-accent">{{ ico('check') }} Konfirmasi simpan</button>
-              </form>
-            {% endif %}
-          </div>
-        </div>
+        {% include "_ai_msg.html" %}
       {% endfor %}
     {% else %}
       <div class="ai-welcome">
-        {{ empty('Mulai mengobrol dengan Kocek AI', 'Tanyakan kondisi kas, sisa jatah harian, strategi melunasi cicilan, atau ketik "catat kopi 25rb pakai bca".') }}
+        {{ empty('Mulai mengobrol dengan Kocek AI', 'Tanyakan kondisi kas, ketik "catat kopi 25rb pakai bca", atau "tambahin cicilan 68613x6 tanggal 12 des tiktokpaylater".') }}
       </div>
     {% endif %}
   </div>
 
   <form method="post" action="/ai/chat" class="ai-composer" id="ai-chat-form">
     {{ ref_field('ai_chat') }}
-    <input type="text" id="ai-chat-input" name="pesan" maxlength="1000" placeholder="Tulis pertanyaan atau perintah catat transaksi..." aria-label="Pesan atau perintah transaksi untuk Kocek AI" autocomplete="off" required>
+    <input type="text" id="ai-chat-input" name="pesan" maxlength="1000" placeholder="Tulis pertanyaan, catat transaksi, atau tambah cicilan..." aria-label="Pesan atau perintah untuk Kocek AI" autocomplete="off" required>
     <button type="button" class="icon-btn smart-icon-btn" id="ai-voice-btn" title="Dikte suara" aria-label="Dikte suara">{{ ico('mic') }}</button>
     <button type="submit" class="btn btn-accent">{{ ico('send') }} <span>Kirim</span></button>
   </form>

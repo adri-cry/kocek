@@ -2,8 +2,8 @@
 set -euo pipefail
 umask 077
 
-DB_PATH="${KOCEK_DB:-/home/admin/Dokumen/Kocek/kocek.db}"
-BACKUP_DIR="/home/admin/Dokumen/Kocek/backups"
+DB_PATH="${KOCEK_DB:-/home/admin/Proyek/Kocek/kocek.db}"
+BACKUP_DIR="/home/admin/Proyek/Kocek/backups"
 mkdir -p "$BACKUP_DIR"
 
 STAMP="$(TZ=Asia/Jakarta date +%Y-%m-%d_%H%M%S)"

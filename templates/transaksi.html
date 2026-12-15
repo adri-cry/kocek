@@ -30,18 +30,18 @@
       {{ ref_field('transaksi_new') }}
 
       <div class="field">
-        <label for="kind">Jenis</label>
-        <select id="kind" name="kind" required>
-          <option value="pengeluaran">Pengeluaran</option>
-          <option value="pemasukan">Pemasukan</option>
-          <option value="transfer">Transfer antar akun</option>
-          <option value="penyesuaian">Penyesuaian saldo</option>
-        </select>
+        <span class="field-label" id="kind-label">Jenis</span>
+        <div class="kind-seg" role="radiogroup" aria-labelledby="kind-label">
+          <label class="kind-out"><input type="radio" name="kind" value="pengeluaran" checked required><span>Pengeluaran</span></label>
+          <label class="kind-in"><input type="radio" name="kind" value="pemasukan"><span>Pemasukan</span></label>
+          <label><input type="radio" name="kind" value="transfer"><span>Transfer</span></label>
+          <label class="kind-adj"><input type="radio" name="kind" value="penyesuaian"><span>Penyesuaian</span></label>
+        </div>
       </div>
 
       <div class="field">
         <label for="jumlah">Jumlah (rupiah)</label>
-        <div class="input-prefix"><span>Rp</span><input id="jumlah" type="text" inputmode="numeric" data-money="jumlah-cents" placeholder="0" autocomplete="off" required>
+        <div class="input-prefix amount-hero"><span>Rp</span><input id="jumlah" type="text" inputmode="numeric" data-money="jumlah-cents" placeholder="0" autocomplete="off" required>
         <input type="hidden" id="jumlah-cents" name="jumlah_cents"></div>
         <p id="jumlah-hint" class="hint" hidden>Untuk penyesuaian berkurang, awali angka dengan tanda minus.</p>
       </div>
@@ -75,11 +75,11 @@
       </details>
 
       <div class="field">
-        <label for="kategori_id">Kategori <span class="opt">opsional · <a href="/kategori" class="text-link-inline">kelola</a></span></label>
-        <select id="kategori_id" name="kategori_id">
-          <option value="">Tanpa kategori</option>
-          {% for k in kategori|default([]) %}<option value="{{ k.id }}">{{ k.nama }}</option>{% endfor %}
-        </select>
+        <span class="field-label" id="kategori-label">Kategori <span class="opt">opsional · <a href="/kategori" class="text-link-inline">kelola</a></span></span>
+        <div class="cat-pick" role="radiogroup" aria-labelledby="kategori-label">
+          <label class="cat-pick-chip"><input type="radio" name="kategori_id" value="" checked><span>Tanpa kategori</span></label>
+          {% for k in kategori|default([]) %}<label class="cat-pick-chip"><input type="radio" name="kategori_id" value="{{ k.id }}"><span><i class="cat-pick-dot" style="background:{{ k.warna|default('#a3aea5') }}"></i>{{ k.nama }}</span></label>{% endfor %}
+        </div>
       </div>
 
       <div class="field">

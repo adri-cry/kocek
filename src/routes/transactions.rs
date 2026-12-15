@@ -348,7 +348,7 @@ fn validate_tx_form(form: &CreateTxForm) -> AppResult<ValidatedTx<'_>> {
     })
 }
 
-async fn insert_tx_record(
+pub async fn insert_tx_record(
     db: &SqlitePool,
     uid: i64,
     form: &CreateTxForm,

@@ -229,13 +229,13 @@
           </div>
 
           <div class="field" id="q-kat-field">
-            <label for="q-kategori">Kategori <a href="/kategori" class="text-link-inline">atur</a></label>
-            <select id="q-kategori" name="kategori_id">
-              <option value="">Tanpa kategori</option>
+            <span class="field-label" id="q-kategori-label">Kategori <a href="/kategori" class="text-link-inline">atur</a></span>
+            <div class="cat-pick q-cat-pick" role="radiogroup" aria-labelledby="q-kategori-label">
+              <label class="cat-pick-chip"><input type="radio" name="kategori_id" value="" checked><span>Tanpa kategori</span></label>
               {% for k in quick_kategori|default([]) %}
-                <option value="{{ k.id }}" data-kind="{{ k.kind }}">{{ k.nama }}</option>
+                <label class="cat-pick-chip" data-q-kind-label="{{ k.kind }}"><input type="radio" name="kategori_id" value="{{ k.id }}"><span><i class="cat-pick-dot" style="background:{{ k.warna|default('#a3aea5') }}"></i>{{ k.nama }}</span></label>
               {% endfor %}
-            </select>
+            </div>
           </div>
 
           <div class="field" id="q-tujuan-field" hidden>
@@ -323,13 +323,13 @@
           </div>
 
           <div class="field" id="e-kat-wrap">
-            <label for="e-kategori">Kategori</label>
-            <select id="e-kategori" name="kategori_id">
-              <option value="">Tanpa kategori</option>
+            <span class="field-label" id="e-kategori-label">Kategori</span>
+            <div class="cat-pick" role="radiogroup" aria-labelledby="e-kategori-label">
+              <label class="cat-pick-chip"><input type="radio" name="kategori_id" value="" checked><span>Tanpa kategori</span></label>
               {% for k in quick_kategori|default([]) %}
-                <option value="{{ k.id }}">{{ k.nama }} ({{ k.kind }})</option>
+                <label class="cat-pick-chip"><input type="radio" name="kategori_id" value="{{ k.id }}"><span><i class="cat-pick-dot" style="background:{{ k.warna|default('#a3aea5') }}"></i>{{ k.nama }}</span></label>
               {% endfor %}
-            </select>
+            </div>
           </div>
 
           <div class="field" id="e-tujuan-wrap" hidden>
