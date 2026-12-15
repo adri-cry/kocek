@@ -1163,13 +1163,13 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .ai-msg-user { justify-content: flex-end; }
 .ai-msg-bot { justify-content: flex-start; }
 .ai-bubble {
-  max-width: min(640px, 90%); padding: 12px 14px; border-radius: var(--r-lg);
+  max-width: min(640px, 90%); min-width: 0; padding: 12px 14px; border-radius: var(--r-lg);
   background: var(--surface-2); border: 1px solid var(--line-2);
 }
 .ai-msg-user .ai-bubble {
   background: var(--lime-soft); border-color: var(--lime-border); color: var(--text);
 }
-.ai-text { font-size: 13.5px; line-height: 1.55; white-space: pre-line; color: var(--text); }
+.ai-text { font-size: 13.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
 .ai-draft-card {
   margin-top: 10px; padding: 11px 12px; border-radius: var(--r-md);
   background: var(--bg-2); border: 1px solid var(--lime-border);
