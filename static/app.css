@@ -456,6 +456,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
 .form { display: flex; flex-direction: column; gap: 13px; }
 .form-inline { gap: 11px; padding: 12px; margin-top: 8px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); }
 .field { min-width: 0; display: flex; flex-direction: column; }
+.field > * { min-width: 0; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field label { margin-bottom: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .field input, .field select {
@@ -474,6 +475,8 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   background-repeat: no-repeat; background-position: right 11px center;
 }
 .field input[type="date"], .field input[type="month"], .field input[type="number"] { font-family: var(--f-mono); font-size: 13px; }
+/* Input tanggal/bulan native (terutama iOS) punya lebar intrinsik besar: wajib bisa menyusut mengikuti kolomnya */
+.field input[type="date"], .field input[type="month"], .month-picker input[type="month"] { min-width: 0; max-width: 100%; }
 .input-wrap { position: relative; display: flex; align-items: center; }
 .input-wrap > .ico { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--text-3); pointer-events: none; }
 .input-wrap > input { padding-left: 36px; }
@@ -749,6 +752,7 @@ button:disabled, input:disabled, select:disabled, [aria-disabled="true"] { curso
   .month-picker input[type="month"],
   .field input[type="date"], .field input[type="month"],
   input.smart-input { font-size: 16px; }
+  .field input[type="date"], .field input[type="month"], .month-picker input[type="month"] { -webkit-appearance: none; appearance: none; }
   .foot { display: none; }
 
   .bottom-nav {
